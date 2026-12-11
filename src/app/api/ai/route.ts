@@ -5,6 +5,7 @@ export const runtime = "nodejs";
 interface NormalizePayload {
   action: "normalize";
   draftText: string;
+  obligationLiteral?: string;
   obligationOrder?: number;
 }
 
@@ -24,70 +25,93 @@ interface AuditPayload {
 
 type AiRequestBody = NormalizePayload | AuditPayload;
 
-/**
- * Normaliza un borrador informal a redacción contractual institucional SENA
- * en primera persona y tiempo pasado, sin alterar jamás la obligación literal.
- */
-function normalizeContractualText(raw: string): string {
-  const cleaned = raw.trim().replace(/\s+/g, " ");
-  if (!cleaned) return "";
+function buildObligationComplement(obligationLiteral?: string): string {
+  const cleanOb = (obligationLiteral ?? "").trim().replace(/\.$/, "");
+  if (!cleanOb) {
+    return "dando cumplimiento a los lineamientos técnicos establecidos para el periodo.";
+  }
+  const lowered = cleanOb.charAt(0).toLowerCase() + cleanOb.slice(1);
+  return `en cumplimiento de las actividades orientadas a ${lowered}.`;
+}
 
-  const replacements: Array<[RegExp, string]> = [
-    [/\bse realiz[oó]\b/gi, "Realicé"],
-    [/\bse elabor[oó]\b/gi, "Elaboré"],
-    [/\bse ejecut[oó]\b/gi, "Ejecuté"],
-    [/\bse apoy[oó]\b/gi, "Apoyé"],
-    [/\bse particip[oó]\b/gi, "Participé"],
-    [/\bse revis[oó]\b/gi, "Revisé"],
-    [/\bse gestion[oó]\b/gi, "Gestioné"],
-    [/\bse entreg[oó]\b/gi, "Entregué"],
-    [/\bse asist[ií][oó]?\b/gi, "Asistí"],
-    [/\bhice\b/gi, "Ejecuté"],
-    [/\bhicimos\b/gi, "Ejecuté en articulación con el equipo"],
-    [/\brealizando\b/gi, "realicé"],
-    [/\bapoyando\b/gi, "apoyé"],
-    [/\belaborando\b/gi, "elaboré"],
-    [/\brevisando\b/gi, "revisé"],
-    [/\bgestionando\b/gi, "gestioné"],
-    [/\bcoordinando\b/gi, "coordiné"],
+/**
+ * Conserva lo que el contratista ya empezó a escribir y lo complementa/pule
+ * en estilo técnico institucional SENA (pasado impersonal "Se ...") sin borrar su texto.
+ */
+function normalizeContractualText(
+  raw: string,
+  obligationLiteral?: string
+): string {
+  const cleaned = raw.trim().replace(/[ \t]+/g, " ");
+  if (!cleaned) {
+    const baseOb = (obligationLiteral ?? "").trim().replace(/\.$/, "");
+    if (!baseOb) {
+      return "Se ejecutaron las actividades técnicas programadas para el periodo conforme a los lineamientos del contrato.";
+    }
+    const lowered = baseOb.charAt(0).toLowerCase() + baseOb.slice(1);
+    return `Se ejecutaron y validaron las actividades técnicas orientadas a ${lowered}, cumpliendo los estándares establecidos por la entidad.`;
+  }
+
+  const informalStarts: Array<[RegExp, string]> = [
+    [/^hice\b/i, "Se ejecutó"],
+    [/^hicimos\b/i, "Se desarrolló en articulación con el equipo"],
+    [/^realic[eé]\b/i, "Se realizó"],
+    [/^desarroll[eé]\b/i, "Se desarrolló"],
+    [/^implement[eé]\b/i, "Se implementó"],
+    [/^actualic[eé]\b/i, "Se actualizó"],
+    [/^elabor[eé]\b/i, "Se elaboró"],
+    [/^revis[eé]\b/i, "Se revisó"],
+    [/^apoy[eé]\b/i, "Se brindó apoyo en"],
+    [/^particip[eé]\b/i, "Se participó"],
+    [/^atend[ií]\b/i, "Se atendió"],
+    [/^apliqu[eé]\b/i, "Se aplicó"],
   ];
 
-  let normalized = cleaned;
-  for (const [pattern, replacement] of replacements) {
-    normalized = normalized.replace(pattern, replacement);
-  }
-
-  // Capitalizar primera letra y asegurar cierre con punto final
-  normalized = normalized.charAt(0).toUpperCase() + normalized.slice(1);
-  if (!/[.!?]$/.test(normalized)) {
-    normalized += ".";
-  }
-
-  // Asegurar redacción en primera persona si empieza con infinitivo común
   const infinitiveMap: Record<string, string> = {
-    Apoyar: "Apoyé",
-    Realizar: "Realicé",
-    Elaborar: "Elaboré",
-    Revisar: "Revisé",
-    Gestionar: "Gestioné",
-    Participar: "Participé",
-    Coordinar: "Coordiné",
-    Entregar: "Entregué",
-    Ejecutar: "Ejecuté",
-    Asistir: "Asistí",
-    Presentar: "Presenté",
-    Actualizar: "Actualicé",
-    Acompañar: "Acompañé",
-    Documentar: "Documenté",
+    Apoyar: "Se apoyó",
+    Realizar: "Se realizó",
+    Elaborar: "Se elaboró",
+    Revisar: "Se revisó",
+    Gestionar: "Se gestionó",
+    Participar: "Se participó",
+    Coordinar: "Se coordinó",
+    Entregar: "Se entregó",
+    Ejecutar: "Se ejecutó",
+    Asistir: "Se asistió a",
+    Presentar: "Se presentó",
+    Actualizar: "Se actualizó",
+    Acompañar: "Se acompañó",
+    Documentar: "Se documentó",
+    Desarrollar: "Se desarrolló",
+    Diseñar: "Se diseñó",
+    Implementar: "Se implementó",
   };
 
-  const firstWord = normalized.split(" ")[0];
-  if (firstWord && infinitiveMap[firstWord]) {
-    normalized =
-      infinitiveMap[firstWord] + normalized.slice(firstWord.length);
+  let normalized = cleaned;
+  for (const [pattern, replacement] of informalStarts) {
+    if (pattern.test(normalized)) {
+      normalized = normalized.replace(pattern, replacement);
+      break;
+    }
   }
 
-  return normalized;
+  normalized = normalized.charAt(0).toUpperCase() + normalized.slice(1);
+  const firstWord = normalized.split(/\s+/)[0];
+  if (firstWord && infinitiveMap[firstWord]) {
+    normalized = infinitiveMap[firstWord] + normalized.slice(firstWord.length);
+  }
+
+  // Complementar el borrador del usuario sin reemplazar lo que ya escribió
+  const strippedEnd = normalized.replace(/[,;:\s]+$/, "");
+  const hasClosingPunct = /[.!?]$/.test(strippedEnd);
+  const complement = buildObligationComplement(obligationLiteral);
+
+  if (strippedEnd.length < 160 && obligationLiteral?.trim()) {
+    const baseWithoutDot = strippedEnd.replace(/\.$/, "");
+    return `${baseWithoutDot}, ${complement}`;
+  }
+
+  return hasClosingPunct ? strippedEnd : `${strippedEnd}.`;
 }
 
 export async function POST(request: Request) {
@@ -95,10 +119,13 @@ export async function POST(request: Request) {
     const body = (await request.json()) as AiRequestBody;
 
     if (body.action === "normalize") {
-      const normalizedText = normalizeContractualText(body.draftText ?? "");
+      const normalizedText = normalizeContractualText(
+        body.draftText ?? "",
+        body.obligationLiteral
+      );
       return NextResponse.json({
         normalizedText,
-        mode: "contractual-past-first-person",
+        mode: body.draftText?.trim() ? "complemented" : "generated",
       });
     }
 

@@ -111,7 +111,7 @@ const REDACTAR_ACCION_SCHEMA: Schema = {
     accion_redactada: {
       type: Type.STRING,
       description:
-        "Redacción técnica e institucional SENA en un párrafo conciso y concreto (ej. 'Se desarrolló...', 'Se ejecutó...', 'Se actualizó...'), conservando métricas, tecnologías y entregables reales de las notas.",
+        "Texto final en estilo técnico institucional SENA ('Se desarrolló...', 'Se ejecutó...'), conservando y complementando lo escrito por el contratista sin borrar sus ideas ni métricas.",
     },
     verbo_principal: {
       type: Type.STRING,
@@ -126,27 +126,67 @@ export interface RedactarAccionInput {
   apiKey: string;
   obligacionLiteral: string;
   notasCrudas: string;
+  modo?: "complementar" | "generar";
   referenciaMesAnterior?: string;
 }
 
 /**
- * Agente 1 (temperature: 0.3): Transforma notas crudas en redacción contractual
- * institucional SENA en primera persona singular y tiempo pasado sin inventar datos.
+ * Agente 1 (temperature: 0.3): Si el usuario ya empezó a escribir en Acciones
+ * Realizadas, conserva su borrador y lo complementa técnicamente según la
+ * obligación; si está vacío, genera una base institucional SENA.
  */
 export async function redactarAccionContractual(
   input: RedactarAccionInput
 ): Promise<GeminiActionResult> {
   try {
     const ai = createClient(input.apiKey);
+    const cleanDraft = input.notasCrudas.trim();
+    const modo: "complementar" | "generar" =
+      input.modo ?? (cleanDraft.length > 0 ? "complementar" : "generar");
+
     const promptParts = [
-      `OBLIGACIÓN CONTRACTUAL LITERAL (INMUTABLE, NO MODIFICAR NI REESCRIBIR):\n"${input.obligacionLiteral}"`,
-      `NOTAS CRUDAS DEL CONTRATISTA PARA ESTE MES:\n"${input.notasCrudas.trim()}"`,
+      `MODO DE OPERACIÓN: ${modo.toUpperCase()}`,
+      `OBLIGACIÓN CONTRACTUAL LITERAL (CONTEXTO TÉCNICO):\n"${input.obligacionLiteral}"`,
     ];
-    if (input.referenciaMesAnterior?.trim()) {
+
+    if (modo === "complementar") {
       promptParts.push(
-        `REFERENCIA DE ESTILO DEL MES ANTERIOR (SOLO REFERENCIA DE TONO, NO COPIAR HECHOS NO MENCIONADOS EN LAS NOTAS CRUDAS):\n"${input.referenciaMesAnterior.trim()}"`
+        `TEXTO QUE EL CONTRATISTA YA EMPEZÓ A ESCRIBIR (BASE OBLIGATORIA A CONSERVAR Y COMPLEMENTAR, NO REEMPLAZAR AL 100%):\n"${cleanDraft}"`
+      );
+    } else {
+      promptParts.push(
+        "CAMPO DE ACCIONES VACÍO: Genera una redacción base técnica y concreta alineada con la obligación contractual."
       );
     }
+
+    if (input.referenciaMesAnterior?.trim()) {
+      promptParts.push(
+        `REFERENCIA DE ESTILO DEL MES ANTERIOR (SOLO TONO, NO COPIAR DATOS QUE CONTRADIGAN EL BORRADOR ACTUAL):\n"${input.referenciaMesAnterior.trim()}"`
+      );
+    }
+
+    const systemRules =
+      modo === "complementar"
+        ? [
+            "Eres un co-redactor técnico senior de informes de ejecución contractual del SENA (formato GCCON-F-087 V3).",
+            "El contratista YA empezó a escribir en 'Acciones Realizadas'. Tu tarea es COMPLEMENTAR su texto, NUNCA reemplazarlo al 100% ni descartar lo que escribió.",
+            "Reglas estrictas para COMPLEMENTAR:",
+            "1. CONSERVA la estructura, frases, ideas, repositorios, herramientas, tickets y cifras exactas que el contratista ya escribió.",
+            "2. Si dejó una oración inconclusa o una idea corta, continúala desde donde quedó y complétala conectándola con el alcance técnico o resultado esperado en la obligación contractual.",
+            "3. Si escribió varias líneas o viñetas, respeta cada punto existente y complétalos o añade el cierre técnico faltante según la obligación, sin borrar sus aportes.",
+            "4. Solo pule ortografía mínima o ajusta verbos informales (ej. 'hice X' -> 'Se desarrolló X' / 'Se ejecutó X') manteniendo intacto el contenido que escribió el usuario.",
+            "5. Usa voz impersonal institucional en pasado ('Se desarrolló...', 'Se actualizó...', 'Se ejecutó...', 'Se atendieron...', 'Se participó...', 'Se aplicaron...').",
+            "6. NO inventes porcentajes, números de commits ni métricas que el usuario no haya escrito. Sé directo, técnico y sin relleno.",
+          ]
+        : [
+            "Eres un redactor técnico senior de informes de ejecución contractual del SENA (formato GCCON-F-087 V3).",
+            "El campo de acciones está vacío. Genera una redacción ejecutiva, precisa y técnica siguiendo este estilo:",
+            "- 'Se desarrolló la arquitectura base de servicios del módulo asignado, logrando la integración de los endpoints principales y validación de pruebas unitarias.'",
+            "- 'Se actualizó la especificación OpenAPI y documentación técnica de los servicios REST implementados, validando esquemas de petición y respuesta en ambiente de pruebas.'",
+            "Reglas estrictas para GENERAR:",
+            "1. Usa voz impersonal institucional en tiempo pasado ('Se desarrolló...', 'Se actualizó...', 'Se ejecutó...', 'Se atendieron...', 'Se participó...', 'Se aplicaron...').",
+            "2. Sé directo, técnico y concreto (1 a 2 oraciones densas). Cero relleno y PROHIBIDO inventar métricas numéricas específicas.",
+          ];
 
     const response = await ai.models.generateContent({
       model: GEMINI_MODEL,
@@ -155,19 +195,7 @@ export async function redactarAccionContractual(
         temperature: 0.3,
         responseMimeType: "application/json",
         responseSchema: REDACTAR_ACCION_SCHEMA,
-        systemInstruction: [
-          "Eres un redactor técnico senior de informes de ejecución contractual del SENA (formato GCCON-F-087 V3).",
-          "Transforma las notas crudas en UNA redacción ejecutiva, precisa y técnica siguiendo EXACTAMENTE este estilo:",
-          "- Ejemplo 1: 'Se desarrolló la arquitectura base de servicios del módulo de evaluación por competencias, logrando la integración de los endpoints principales y cobertura de pruebas unitarias.'",
-          "- Ejemplo 2: 'Se actualizó la especificación OpenAPI 3.1 de los endpoints REST de evaluación y seguimiento contractual, incorporando ejemplos de petición/respuesta validados en ambiente de pruebas.'",
-          "- Ejemplo 3: 'Se ejecutó la batería automatizada de pruebas unitarias y de integración sobre los flujos de generación de actas y validación de firmas, obteniendo 0 regresiones críticas.'",
-          "- Ejemplo 4: 'Se participó en las sesiones semanales de seguimiento técnico con el supervisor designado y el equipo de ingeniería, registrando avances y compromisos en actas.'",
-          "Reglas estrictas:",
-          "1. Usa voz impersonal institucional en tiempo pasado ('Se desarrolló...', 'Se actualizó...', 'Se ejecutó...', 'Se atendieron...', 'Se participó...', 'Se aplicaron...').",
-          "2. Sé directo, técnico y concreto (1 a 2 oraciones densas de información). Cero relleno, cero frases vagas como 'realicé diversas actividades'.",
-          "3. Conserva todas las cifras, métricas, repositorios, estándares o herramientas que mencione el contratista en sus notas, y NO inventes números ni hechos que no estén en las notas crudas.",
-          "4. Si las notas son muy cortas, redacta una acción técnica coherente con la obligación literal sin fabricar métricas falsas.",
-        ].join("\n"),
+        systemInstruction: systemRules.join("\n"),
       },
     });
 
@@ -176,8 +204,8 @@ export async function redactarAccionContractual(
       "No se pudo interpretar la respuesta JSON del Agente de Redacción."
     );
     return {
-      accion_redactada: parsed.accion_redactada?.trim() || input.notasCrudas,
-      verbo_principal: parsed.verbo_principal?.trim() || "Ejecuté",
+      accion_redactada: parsed.accion_redactada?.trim() || cleanDraft,
+      verbo_principal: parsed.verbo_principal?.trim() || "ejecutó",
     };
   } catch (err) {
     throw new Error(humanizeGeminiError(err));
@@ -410,7 +438,7 @@ export async function auditarInformeAntesDeExportar(input: {
           "Eres un auditor contractual del SENA especializado en el formato GCCON-F-087 V3.",
           "Revisa únicamente el JSON saneado (sin datos personales por Ley 1581 de 2012) y evalúa:",
           "1. Coherencia semántica entre cada `obligacion_literal` y `acciones_redactadas`.",
-          "2. Tiempo verbal y persona gramatical: las acciones ejecutadas deben estar en primera persona del singular y tiempo pasado (evitar infinitivos como 'Realizar', 'Apoyar' o voz impersonal 'Se realizó').",
+          "2. Tiempo verbal: las acciones ejecutadas deben estar redactadas en tiempo pasado institucional (ej. 'Se desarrolló...', 'Se ejecutó...', 'Se actualizó...' o pasado formal), evitando infinitivos sueltos como 'Realizar', 'Apoyar'.",
           "3. Obligaciones ejecutadas sin acciones suficientes (<15 chars) o sin anexos de evidencia (marcar falta de anexos como 'warning' si la acción es clara, o 'error' si falta acción).",
           "4. Obligaciones marcadas como `ejecutada: false` deben tener 0 anexos.",
           "5. Si `tiene_firma_digital` es false o `tiene_planilla_pila` es false, reporta 'error' en `obligacion_id: 'GENERAL'`.",

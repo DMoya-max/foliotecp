@@ -16,6 +16,7 @@ import {
   Ban,
   AlertCircle,
   Check,
+  Undo2,
 } from "lucide-react";
 import { useWizard } from "@/hooks/use-wizard";
 import { useBlobUrl } from "@/hooks/use-blob-url";
@@ -176,6 +177,9 @@ export default function Estacion03TarjetasPage() {
   const [editableNewObIds, setEditableNewObIds] = React.useState<
     Record<string, boolean>
   >({});
+  const [preAiDrafts, setPreAiDrafts] = React.useState<Record<string, string>>(
+    {}
+  );
 
   // Estado del editor Crop + Blur
   const [editorOpen, setEditorOpen] = React.useState(false);
@@ -346,20 +350,46 @@ export default function Estacion03TarjetasPage() {
     return !r.executed || r.actionsText.trim().length >= 15;
   }).length;
 
+  const hasUserDraft = currentResponse.actionsText.trim().length > 0;
+  const previousUserDraft = preAiDrafts[currentObligation.id];
+
+  const handleUndoAi = async () => {
+    if (previousUserDraft === undefined) return;
+    await saveResponse({
+      ...currentResponse,
+      actionsText: previousUserDraft,
+      aiNormalized: false,
+    });
+    setPreAiDrafts((prev) => {
+      const next = { ...prev };
+      delete next[currentObligation.id];
+      return next;
+    });
+    setAiFeedback(null);
+  };
+
   const handleRedactarIA = async () => {
     setIsAiWriting(true);
     setAiFeedback(null);
-    try {
-      const seedText =
-        currentResponse.actionsText.trim() ||
-        `Ejecuté las actividades correspondientes a ${currentObligation.literal.toLowerCase()}`;
+    const existingText = currentResponse.actionsText.trim();
+    const modo: "complementar" | "generar" =
+      existingText.length > 0 ? "complementar" : "generar";
 
+    if (existingText.length > 0) {
+      setPreAiDrafts((prev) => ({
+        ...prev,
+        [currentObligation.id]: currentResponse.actionsText,
+      }));
+    }
+
+    try {
       if (geminiApiKey && !isOffline) {
         try {
           const result = await redactarAccionContractual({
             apiKey: geminiApiKey,
             obligacionLiteral: currentObligation.literal,
-            notasCrudas: seedText,
+            notasCrudas: existingText,
+            modo,
             referenciaMesAnterior: referenceActionText || undefined,
           });
           await saveResponse({
@@ -369,7 +399,10 @@ export default function Estacion03TarjetasPage() {
           });
           setAiFeedback({
             type: "info",
-            message: `Redactado con Gemini 2.5 Flash (verbo principal: ${result.verbo_principal}).`,
+            message:
+              modo === "complementar"
+                ? "Tu borrador fue complementado respetando el texto que escribiste."
+                : `Redacción base generada (verbo principal: ${result.verbo_principal}).`,
           });
           return;
         } catch (err) {
@@ -378,19 +411,21 @@ export default function Estacion03TarjetasPage() {
             message:
               err instanceof Error
                 ? err.message
-                : "No se pudo consultar Gemini 2.5 Flash.",
+                : "No se pudo consultar Gemini 3.5 Flash Lite.",
           });
           return;
         }
       }
 
       if (isOffline) {
-        const clean =
-          seedText.charAt(0).toUpperCase() +
-          seedText.slice(1).replace(/\.?$/, ".");
+        const cleanOb = currentObligation.literal.trim().replace(/\.$/, "");
+        const loweredOb = cleanOb.charAt(0).toLowerCase() + cleanOb.slice(1);
+        const out = existingText
+          ? `${existingText.replace(/[.]+$/, "")}, en cumplimiento de ${loweredOb}.`
+          : `Se ejecutaron las actividades técnicas orientadas a ${loweredOb}.`;
         await saveResponse({
           ...currentResponse,
-          actionsText: clean,
+          actionsText: out,
           aiNormalized: true,
         });
         return;
@@ -401,7 +436,8 @@ export default function Estacion03TarjetasPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "normalize",
-          draftText: seedText,
+          draftText: existingText,
+          obligationLiteral: currentObligation.literal,
           obligationOrder: currentObligation.order,
         }),
       });
@@ -411,6 +447,13 @@ export default function Estacion03TarjetasPage() {
           ...currentResponse,
           actionsText: data.normalizedText,
           aiNormalized: true,
+        });
+        setAiFeedback({
+          type: "info",
+          message:
+            modo === "complementar"
+              ? "Se complementó tu texto manteniendo lo que ya habías escrito."
+              : "Se generó una redacción base a partir de la obligación.",
         });
       }
     } finally {
@@ -820,6 +863,11 @@ export default function Estacion03TarjetasPage() {
                       size="sm"
                       disabled={isAiWriting}
                       onClick={handleRedactarIA}
+                      title={
+                        hasUserDraft
+                          ? "Conserva lo que ya escribiste y lo complementa técnicamente según la obligación"
+                          : "Genera una redacción base técnica a partir de la obligación"
+                      }
                       className="h-9 rounded-xl bg-violet-600 px-4 text-xs font-semibold text-white shadow-sm shadow-violet-600/25 hover:bg-violet-700"
                     >
                       {isAiWriting ? (
@@ -827,8 +875,23 @@ export default function Estacion03TarjetasPage() {
                       ) : (
                         <Sparkles className="h-3.5 w-3.5" />
                       )}
-                      Redactar con IA
+                      {hasUserDraft ? "Complementar con IA" : "Redactar con IA"}
                     </Button>
+
+                    {previousUserDraft !== undefined &&
+                      previousUserDraft !== currentResponse.actionsText && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => void handleUndoAi()}
+                          title="Restaurar exactamente el texto que habías escrito antes de complementar con IA"
+                          className="h-9 rounded-xl border-violet-200 px-3 text-xs text-violet-700 hover:bg-violet-50"
+                        >
+                          <Undo2 className="h-3.5 w-3.5" />
+                          Revertir a mi texto
+                        </Button>
+                      )}
 
                     <Button
                       type="button"
