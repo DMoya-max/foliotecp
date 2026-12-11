@@ -88,6 +88,11 @@ export interface ObligationResponse {
 
 export type ReportStatus = "draft" | "ready" | "exported";
 
+export type InformationClassification =
+  | "PUBLICA"
+  | "PUBLICA_CLASIFICADA"
+  | "PUBLICA_RESERVADA";
+
 export interface MonthlyReport {
   id: string;
   profileId: string;
@@ -96,6 +101,8 @@ export interface MonthlyReport {
   year: number;
   periodStart: string;
   periodEnd: string;
+  /** Clasificación oficial de la información (GCCON-F-087 V3). Por defecto "PUBLICA". */
+  clasificacionInformacion?: InformationClassification;
   socialSecurityNumber: string;
   socialSecurityOperator: string;
   socialSecurityPaymentDate: string;

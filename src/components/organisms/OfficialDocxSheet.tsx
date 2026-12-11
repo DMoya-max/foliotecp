@@ -14,7 +14,12 @@ import {
 } from "@/features/report";
 import { useBlobUrl } from "@/hooks/use-blob-url";
 import { cn } from "@/components/ui/cn";
-import type { AnnexMapping, MonthlyReport, UserProfile } from "@/types";
+import type {
+  AnnexMapping,
+  InformationClassification,
+  MonthlyReport,
+  UserProfile,
+} from "@/types";
 
 export interface OfficialDocxSheetProps {
   profile: UserProfile | null;
@@ -25,6 +30,7 @@ export interface OfficialDocxSheetProps {
   fontSizePt?: number;
   className?: string;
   onSelectObligation?: (order: number) => void;
+  onChangeClassification?: (value: InformationClassification) => void;
 }
 
 function SheetCaptureImage({ blob, alt }: { blob: Blob; alt: string }) {
@@ -50,7 +56,10 @@ export function OfficialDocxSheet({
   fontSizePt = DEFAULT_DOCUMENT_FONT_SIZE_PT,
   className,
   onSelectObligation,
+  onChangeClassification,
 }: OfficialDocxSheetProps) {
+  const clasificacion: InformationClassification =
+    report.clasificacionInformacion ?? "PUBLICA";
   const city = profile?.city?.trim() || "__________";
   const issuePlace = profile?.documentIssuePlace?.trim() || "__________";
   const contractYear = profile?.contractYear || report.year;
@@ -136,20 +145,78 @@ export function OfficialDocxSheet({
           </thead>
           <tbody>
             <tr>
-              <td className="w-[22%] border-r border-slate-900 px-2 py-1.5">
+              <td
+                onClick={() => onChangeClassification?.("PUBLICA")}
+                title="Marcar como Pública"
+                className={cn(
+                  "w-[22%] border-r border-slate-900 px-2 py-1.5 transition-colors",
+                  onChangeClassification &&
+                    "cursor-pointer hover:bg-emerald-50/70",
+                  clasificacion === "PUBLICA" && "bg-emerald-50/40"
+                )}
+              >
                 Pública
               </td>
-              <td className="w-[8%] border-r border-slate-900 px-2 py-1.5 font-bold">
-                x
+              <td
+                onClick={() => onChangeClassification?.("PUBLICA")}
+                title="Marcar como Pública"
+                className={cn(
+                  "w-[8%] border-r border-slate-900 px-2 py-1.5 font-bold transition-colors",
+                  onChangeClassification &&
+                    "cursor-pointer hover:bg-emerald-50/70",
+                  clasificacion === "PUBLICA" && "bg-emerald-50/40"
+                )}
+              >
+                {clasificacion === "PUBLICA" ? "x" : ""}
               </td>
-              <td className="w-[27%] border-r border-slate-900 px-2 py-1.5">
+              <td
+                onClick={() => onChangeClassification?.("PUBLICA_CLASIFICADA")}
+                title="Marcar como Pública Clasificada"
+                className={cn(
+                  "w-[27%] border-r border-slate-900 px-2 py-1.5 transition-colors",
+                  onChangeClassification &&
+                    "cursor-pointer hover:bg-emerald-50/70",
+                  clasificacion === "PUBLICA_CLASIFICADA" && "bg-emerald-50/40"
+                )}
+              >
                 Pública Clasificada
               </td>
-              <td className="w-[8%] border-r border-slate-900 px-2 py-1.5" />
-              <td className="w-[27%] border-r border-slate-900 px-2 py-1.5">
+              <td
+                onClick={() => onChangeClassification?.("PUBLICA_CLASIFICADA")}
+                title="Marcar como Pública Clasificada"
+                className={cn(
+                  "w-[8%] border-r border-slate-900 px-2 py-1.5 font-bold transition-colors",
+                  onChangeClassification &&
+                    "cursor-pointer hover:bg-emerald-50/70",
+                  clasificacion === "PUBLICA_CLASIFICADA" && "bg-emerald-50/40"
+                )}
+              >
+                {clasificacion === "PUBLICA_CLASIFICADA" ? "x" : ""}
+              </td>
+              <td
+                onClick={() => onChangeClassification?.("PUBLICA_RESERVADA")}
+                title="Marcar como Pública Reservada"
+                className={cn(
+                  "w-[27%] border-r border-slate-900 px-2 py-1.5 transition-colors",
+                  onChangeClassification &&
+                    "cursor-pointer hover:bg-emerald-50/70",
+                  clasificacion === "PUBLICA_RESERVADA" && "bg-emerald-50/40"
+                )}
+              >
                 Pública Reservada
               </td>
-              <td className="w-[8%] px-2 py-1.5" />
+              <td
+                onClick={() => onChangeClassification?.("PUBLICA_RESERVADA")}
+                title="Marcar como Pública Reservada"
+                className={cn(
+                  "w-[8%] px-2 py-1.5 font-bold transition-colors",
+                  onChangeClassification &&
+                    "cursor-pointer hover:bg-emerald-50/70",
+                  clasificacion === "PUBLICA_RESERVADA" && "bg-emerald-50/40"
+                )}
+              >
+                {clasificacion === "PUBLICA_RESERVADA" ? "x" : ""}
+              </td>
             </tr>
           </tbody>
         </table>

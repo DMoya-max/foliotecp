@@ -26,6 +26,7 @@ import type {
   AnnexMapping,
   Evidence,
   EvidenceCapture,
+  InformationClassification,
   MonthlyReport,
   Obligation,
   ObligationResponse,
@@ -348,6 +349,12 @@ export async function buildGcconDocument(
   });
 
   // A. Tabla Superior de Clasificación de la Información (6 columnas)
+  const clasificacion: InformationClassification =
+    report.clasificacionInformacion ?? "PUBLICA";
+  const markPublica = clasificacion === "PUBLICA" ? "x" : "";
+  const markClasificada = clasificacion === "PUBLICA_CLASIFICADA" ? "x" : "";
+  const markReservada = clasificacion === "PUBLICA_RESERVADA" ? "x" : "";
+
   const classificationTable = new Table({
     width: { size: 100, type: WidthType.PERCENTAGE },
     rows: [
@@ -395,7 +402,7 @@ export async function buildGcconDocument(
                 alignment: AlignmentType.CENTER,
                 children: [
                   new TextRun({
-                    text: "x",
+                    text: markPublica,
                     font: fontFamily,
                     bold: true,
                     size: halfPoints,
@@ -424,7 +431,14 @@ export async function buildGcconDocument(
             [
               new Paragraph({
                 alignment: AlignmentType.CENTER,
-                children: [new TextRun({ text: "", font: fontFamily, size: halfPoints })],
+                children: [
+                  new TextRun({
+                    text: markClasificada,
+                    font: fontFamily,
+                    bold: true,
+                    size: halfPoints,
+                  }),
+                ],
               }),
             ],
             { widthPercent: 8, verticalAlign: VerticalAlign.CENTER }
@@ -448,7 +462,14 @@ export async function buildGcconDocument(
             [
               new Paragraph({
                 alignment: AlignmentType.CENTER,
-                children: [new TextRun({ text: "", font: fontFamily, size: halfPoints })],
+                children: [
+                  new TextRun({
+                    text: markReservada,
+                    font: fontFamily,
+                    bold: true,
+                    size: halfPoints,
+                  }),
+                ],
               }),
             ],
             { widthPercent: 8, verticalAlign: VerticalAlign.CENTER }

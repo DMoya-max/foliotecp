@@ -34,7 +34,28 @@ import {
 import { OfficialDocxSheet } from "@/components/organisms";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/components/ui/cn";
-import type { GeminiAuditResult } from "@/types";
+import type {
+  GeminiAuditResult,
+  InformationClassification,
+} from "@/types";
+
+const CLASSIFICATION_OPTIONS: ReadonlyArray<{
+  value: InformationClassification;
+  shortLabel: string;
+  fullLabel: string;
+}> = [
+  { value: "PUBLICA", shortLabel: "Pública", fullLabel: "Pública" },
+  {
+    value: "PUBLICA_CLASIFICADA",
+    shortLabel: "Clasificada",
+    fullLabel: "Pública Clasificada",
+  },
+  {
+    value: "PUBLICA_RESERVADA",
+    shortLabel: "Reservada",
+    fullLabel: "Pública Reservada",
+  },
+];
 
 const FONT_OPTIONS: ReadonlyArray<{
   value: DocumentFontFamily;
@@ -69,6 +90,7 @@ export default function Estacion04VistaPreviaPage() {
     activeReport,
     geminiApiKey,
     openAiKeyModal,
+    updateActiveReport,
     saveExportedDocxBlob,
     isLoading,
   } = useWizard();
@@ -360,6 +382,8 @@ export default function Estacion04VistaPreviaPage() {
         year: activeReport.year,
         periodStart: activeReport.periodStart,
         periodEnd: activeReport.periodEnd,
+        clasificacionInformacion:
+          activeReport.clasificacionInformacion ?? "PUBLICA",
         socialSecurityNumber: activeReport.socialSecurityNumber,
         socialSecurityOperator:
           activeReport.socialSecurityOperator || "Pago Simple",
@@ -523,14 +547,21 @@ export default function Estacion04VistaPreviaPage() {
     return found ? found.order : null;
   };
 
+  const currentClassification: InformationClassification =
+    activeReport.clasificacionInformacion ?? "PUBLICA";
+
+  const handleChangeClassification = (next: InformationClassification) => {
+    void updateActiveReport({ clasificacionInformacion: next });
+  };
+
   return (
     <div className="grid grid-cols-1 items-stretch gap-6 overflow-hidden lg:h-[calc(100vh-208px)] lg:grid-cols-12 print:block print:h-auto print:overflow-visible">
-      {/* Columna Izquierda (4 cols): Tarjeta "Verificación Oficial" fija y a la misma altura que el visor derecho */}
-      <aside className="no-print spatial-card flex h-full min-h-0 flex-col justify-between gap-4 overflow-y-auto p-6 lg:col-span-4 lg:p-7 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-slate-200">
-        <div className="space-y-4">
+      {/* Columna Izquierda (4 cols): Tarjeta "Verificación Oficial" compacta, sin recortes ni scroll interno */}
+      <aside className="no-print spatial-card flex h-full min-h-0 flex-col justify-between gap-2.5 overflow-visible p-4 lg:col-span-4 lg:p-5">
+        <div className="space-y-2.5">
           <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 font-mono text-xs font-bold uppercase tracking-wider text-violet-600">
-              <Sparkles className="h-3.5 w-3.5" />
+            <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-violet-600">
+              <Sparkles className="h-3 w-3" />
               {aiAuditResult
                 ? aiAuditResult.aprobado
                   ? "AUDITORÍA IA APROBADA"
@@ -541,36 +572,36 @@ export default function Estacion04VistaPreviaPage() {
               type="button"
               disabled={isAuditing}
               onClick={() => void handleReAudit()}
-              className="text-xs font-semibold text-violet-600 hover:underline cursor-pointer"
+              className="text-[11px] font-semibold text-violet-600 hover:underline cursor-pointer"
             >
               {isAuditing ? "Auditando..." : "Re-auditar"}
             </button>
           </div>
 
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+          <div className="flex items-baseline justify-between gap-2">
+            <h1 className="text-lg font-bold tracking-tight text-slate-900">
               Verificación Oficial
             </h1>
             {auditTimestamp && (
-              <p className="mt-0.5 text-xs text-slate-400">
-                Verificado a las {auditTimestamp}
-              </p>
+              <span className="text-[10px] text-slate-400">
+                {auditTimestamp}
+              </span>
             )}
           </div>
 
           {/* Lista de validación con checks verdes */}
-          <div className="space-y-2">
+          <div className="space-y-1.5">
             {validationRows.map((row) => (
               <div
                 key={row.label}
                 className={cn(
-                  "flex items-center justify-between rounded-xl border px-4 py-2.5 text-sm font-medium",
+                  "flex items-center justify-between rounded-xl border px-3 py-1.5 text-xs font-medium",
                   row.ok
                     ? "border-emerald-200/80 bg-emerald-50 text-emerald-800"
                     : "border-amber-200 bg-amber-50 text-amber-900"
                 )}
               >
-                <span>{row.label}</span>
+                <span className="truncate pr-2">{row.label}</span>
                 {row.ok ? (
                   <Check className="h-4 w-4 shrink-0 text-[#39A900]" />
                 ) : (
@@ -655,20 +686,48 @@ export default function Estacion04VistaPreviaPage() {
           )}
         </div>
 
-        {/* Bloque inferior alineado al pie de la tarjeta: Tipografía + Botones Word / PDF */}
-        <div className="space-y-3">
+        {/* Bloque inferior compacto: Clasificación + Tipografía + Botones Word / PDF */}
+        <div className="space-y-2">
+          {/* Selector segmentado de Clasificación de la Información */}
+          <div className="space-y-1 rounded-xl border border-slate-200 bg-slate-50/80 p-2.5">
+            <span className="block text-[11px] font-bold text-slate-800">
+              Clasificación de la Información
+            </span>
+            <div className="grid grid-cols-3 gap-1 rounded-lg border border-slate-200 bg-white p-0.5">
+              {CLASSIFICATION_OPTIONS.map((opt) => {
+                const isSelected = currentClassification === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    title={opt.fullLabel}
+                    onClick={() => handleChangeClassification(opt.value)}
+                    className={cn(
+                      "rounded-md px-2 py-1 text-[11px] font-semibold transition-all cursor-pointer",
+                      isSelected
+                        ? "bg-[#39A900] text-white shadow-2xs"
+                        : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                    )}
+                  >
+                    {opt.shortLabel}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           {/* Formato Tipográfico del Documento */}
-          <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/80 p-3.5">
+          <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/80 p-2.5">
             <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-800">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-800">
                 <Type className="h-3.5 w-3.5 text-[#39A900]" />
-                Formato Tipográfico del Documento
+                Formato Tipográfico
               </span>
               {isCustomTypography && (
                 <button
                   type="button"
                   onClick={handleResetTypography}
-                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#2E8700] hover:underline cursor-pointer"
+                  className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#2E8700] hover:underline cursor-pointer"
                 >
                   <RotateCcw className="h-3 w-3" />
                   Restaurar 11 pt
@@ -676,54 +735,45 @@ export default function Estacion04VistaPreviaPage() {
               )}
             </div>
 
-            {/* Selector de Fuente */}
-            <div className="space-y-1">
-              <label
-                htmlFor="docx-font-family"
-                className="block text-[11px] font-medium text-slate-600"
-              >
-                Fuente institucional
-              </label>
-              <select
-                id="docx-font-family"
-                value={fontFamily}
-                onChange={(e) =>
-                  setFontFamily(e.target.value as DocumentFontFamily)
-                }
-                className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-800 outline-none transition focus:border-[#39A900] focus:ring-2 focus:ring-[#39A900]/15"
-              >
-                {FONT_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <select
+              id="docx-font-family"
+              aria-label="Fuente institucional"
+              value={fontFamily}
+              onChange={(e) =>
+                setFontFamily(e.target.value as DocumentFontFamily)
+              }
+              className="h-8 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-800 outline-none transition focus:border-[#39A900] focus:ring-2 focus:ring-[#39A900]/15"
+            >
+              {FONT_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
 
-            {/* Stepper de Tamaño de Texto */}
-            <div className="flex items-center justify-between gap-2 pt-0.5">
+            <div className="flex items-center justify-between gap-2">
               <span className="text-[11px] font-medium text-slate-600">
                 Tamaño de texto
               </span>
 
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5">
                 <button
                   type="button"
                   onClick={handleDecreaseFont}
                   disabled={fontSizePt <= MIN_FONT_PT}
                   aria-label="Disminuir tamaño de texto"
-                  className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white font-bold text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                  className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-white text-xs font-bold text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
                 >
                   −
                 </button>
 
-                <div className="flex min-w-[64px] flex-col items-center justify-center text-center">
+                <div className="flex min-w-[54px] items-center justify-center gap-1 text-center">
                   <span className="font-mono text-xs font-bold text-slate-900">
                     {fontSizePt} pt
                   </span>
                   {fontSizePt === DEFAULT_DOCUMENT_FONT_SIZE_PT && (
                     <span className="rounded-full bg-emerald-50 px-1.5 py-px text-[9px] font-semibold text-emerald-700">
-                      Estándar
+                      Std
                     </span>
                   )}
                 </div>
@@ -733,7 +783,7 @@ export default function Estacion04VistaPreviaPage() {
                   onClick={handleIncreaseFont}
                   disabled={fontSizePt >= MAX_FONT_PT}
                   aria-label="Aumentar tamaño de texto"
-                  className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white font-bold text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                  className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-white text-xs font-bold text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
                 >
                   +
                 </button>
@@ -742,17 +792,17 @@ export default function Estacion04VistaPreviaPage() {
           </div>
 
           {/* Botones de exportación Word (.docx) y PDF */}
-          <div className="space-y-2">
+          <div className="space-y-1.5">
             <Button
               type="button"
               disabled={isExportingDocx || isExportingPdf}
               onClick={() => void handleDownloadDocx()}
-              className="h-12 w-full rounded-xl bg-[#39A900] text-sm font-semibold text-white shadow-sm hover:bg-[#2E8700]"
+              className="h-10 w-full rounded-full bg-[#39A900] text-xs font-semibold text-white shadow-sm hover:bg-[#2E8700]"
             >
               {isExportingDocx ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
               ) : (
-                <FileText className="h-4 w-4" />
+                <FileText className="h-3.5 w-3.5" />
               )}
               Descargar Informe Oficial (.docx)
             </Button>
@@ -762,14 +812,14 @@ export default function Estacion04VistaPreviaPage() {
               variant="outline"
               disabled={isExportingDocx || isExportingPdf}
               onClick={() => void handleExportPdf()}
-              className="h-10 w-full rounded-xl border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              className="h-10 w-full rounded-full border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50"
             >
               {isExportingPdf ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
               ) : (
                 <Printer className="h-3.5 w-3.5 text-[#39A900]" />
               )}
-              Exportar / Imprimir PDF
+              Descargar Informe Oficial (.pdf)
             </Button>
           </div>
         </div>
@@ -785,6 +835,7 @@ export default function Estacion04VistaPreviaPage() {
           fontFamily={fontFamily}
           fontSizePt={fontSizePt}
           onSelectObligation={(order) => router.push(`/app/paso-3?ob=${order}`)}
+          onChangeClassification={handleChangeClassification}
         />
       </div>
     </div>

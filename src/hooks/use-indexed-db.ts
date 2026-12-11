@@ -59,6 +59,7 @@ export function buildEmptyReport(
     year,
     periodStart: overrides?.periodStart ?? toISODate(firstDay),
     periodEnd: overrides?.periodEnd ?? toISODate(lastDay),
+    clasificacionInformacion: overrides?.clasificacionInformacion ?? "PUBLICA",
     socialSecurityNumber: overrides?.socialSecurityNumber ?? "",
     socialSecurityOperator: overrides?.socialSecurityOperator ?? "Pago Simple",
     socialSecurityPaymentDate: overrides?.socialSecurityPaymentDate ?? "",

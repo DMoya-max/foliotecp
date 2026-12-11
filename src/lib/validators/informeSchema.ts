@@ -303,6 +303,9 @@ export const generarInformePayloadSchema = z
       year: z.number().int().min(2020).max(2035),
       periodStart: z.string().refine(isValidCalendarIsoDate),
       periodEnd: z.string().refine(isValidCalendarIsoDate),
+      clasificacionInformacion: z
+        .enum(["PUBLICA", "PUBLICA_CLASIFICADA", "PUBLICA_RESERVADA"])
+        .default("PUBLICA"),
       socialSecurityNumber: z.string().trim().min(3),
       socialSecurityOperator: z.string().trim().default("Pago Simple"),
       monthlyValue: z.string().trim().optional(),

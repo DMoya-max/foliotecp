@@ -37,7 +37,6 @@ import {
   validateUploadedFile,
 } from "@/lib/validators/informeSchema";
 import { Switch } from "@/components/ui/switch";
-import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { OrbitStepButton, EvidenceToolbar } from "@/components/molecules";
@@ -1259,38 +1258,62 @@ export default function Estacion03TarjetasPage() {
                             </div>
                           </div>
 
-                          {/* 2 Inputs en fila + varita mágica IA */}
-                          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                            <div className="space-y-1">
-                              <label className="text-[10px] font-semibold text-slate-500">
+                          {/* Campos de descripción multilínea apilados a ancho completo */}
+                          <div className="flex w-full flex-col gap-3.5">
+                            <div className="space-y-1.5">
+                              <label className="block text-xs font-semibold text-slate-600">
                                 Etiqueta corta para tabla
                               </label>
-                              <Input
+                              <textarea
+                                rows={2}
                                 value={ev.label}
                                 onChange={(e) =>
                                   void handleUpdateEvidenceMeta(ev.id, {
                                     label: e.target.value,
                                   })
                                 }
-                                placeholder="Ej. Captura de pantalla repositorios código fuente."
-                                className="h-9 rounded-xl border-slate-200 bg-white text-xs"
+                                placeholder="Ej. Captura de GitHub (Plataforma donde reposa el código)"
+                                className="min-h-[60px] w-full resize-y whitespace-normal break-words rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm leading-relaxed text-slate-800 outline-none transition-all focus:border-[#39A900] focus:ring-2 focus:ring-[#39A900]/15"
                               />
                             </div>
 
-                            <div className="space-y-1">
-                              <label className="text-[10px] font-semibold text-slate-500">
-                                Pie de foto del Anexo (sección ANEXOS)
-                              </label>
-                              <div className="flex items-center gap-1.5">
-                                <Input
+                            <div className="space-y-1.5">
+                              <div className="flex items-center justify-between gap-2">
+                                <label className="block text-xs font-semibold text-slate-600">
+                                  Pie de foto del Anexo (sección ANEXOS)
+                                </label>
+                                <button
+                                  type="button"
+                                  disabled={describingEvId === ev.id}
+                                  onClick={() =>
+                                    void handleAutoDescribeEvidence(ev, idx)
+                                  }
+                                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-violet-600 transition hover:text-violet-700 disabled:opacity-50 cursor-pointer"
+                                  title={
+                                    geminiApiKey
+                                      ? "Analizar captura con Gemini"
+                                      : "Autocompletar metadatos"
+                                  }
+                                >
+                                  {describingEvId === ev.id ? (
+                                    <Loader2 className="h-3 w-3 animate-spin" />
+                                  ) : (
+                                    <Sparkles className="h-3 w-3" />
+                                  )}
+                                  Mejorar descripción
+                                </button>
+                              </div>
+                              <div className="relative">
+                                <textarea
+                                  rows={3}
                                   value={ev.description}
                                   onChange={(e) =>
                                     void handleUpdateEvidenceMeta(ev.id, {
                                       description: e.target.value,
                                     })
                                   }
-                                  placeholder="Ej. Seguimiento continuo a las actividades desarrolladas..."
-                                  className="h-9 rounded-xl border-slate-200 bg-white text-xs"
+                                  placeholder="Ej. Seguimiento continuo a las actividades desarrolladas en la Unidad de Servicios Tecnológicos (UST) y Tecnoparque..."
+                                  className="min-h-[78px] w-full resize-y whitespace-normal break-words rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 pr-12 text-sm leading-relaxed text-slate-800 outline-none transition-all focus:border-[#39A900] focus:ring-2 focus:ring-[#39A900]/15"
                                 />
                                 <Button
                                   type="button"
@@ -1299,10 +1322,10 @@ export default function Estacion03TarjetasPage() {
                                   onClick={() =>
                                     void handleAutoDescribeEvidence(ev, idx)
                                   }
-                                  className="h-9 w-9 shrink-0 rounded-xl bg-[#7C3AED] text-white hover:bg-[#6D28D9]"
+                                  className="absolute right-2.5 top-2.5 h-8 w-8 rounded-xl bg-[#7C3AED] text-white shadow-xs hover:bg-[#6D28D9]"
                                   title={
                                     geminiApiKey
-                                      ? "Analizar captura con Gemini 2.5 Flash"
+                                      ? "Analizar captura con Gemini"
                                       : "Autocompletar metadatos"
                                   }
                                 >

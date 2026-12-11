@@ -126,8 +126,10 @@ export default function HomePage() {
               100% Local en tu Navegador · Cumplimiento Ley 1581 de 2012
             </div>
 
-            <h1 className="text-3xl font-extrabold tracking-tight text-emerald-600 sm:text-5xl sm:leading-tight">
-              Genera tu informe contractual sin pelear con tablas en Word
+            <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 sm:text-5xl sm:leading-tight">
+              Genera tu informe{" "}
+              <span className="text-[#39A900]">Contractual</span> sin pelear con
+              tablas en Word
             </h1>
 
             <p className="max-w-2xl text-base leading-relaxed text-slate-600 sm:text-lg">

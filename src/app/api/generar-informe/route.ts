@@ -139,6 +139,51 @@ function buildOutputFilename(
   return `GC_${cleanDoc}_${payload.report.year}.${mm}_${cleanLast}_GCCON-F-087-V3.${ext}`;
 }
 
+function applyClassificationToDocumentXml(
+  documentXml: string,
+  clasificacion: "PUBLICA" | "PUBLICA_CLASIFICADA" | "PUBLICA_RESERVADA",
+  fontFamily = "Calibri",
+  halfPoints = 22
+): string {
+  const tableRegex = /<w:tbl[\s\S]*?<\/w:tbl>/;
+  const tableMatch = documentXml.match(tableRegex);
+  if (!tableMatch) return documentXml;
+
+  const tbl = tableMatch[0];
+  if (!/CLASIFICACI[OÓ]N/i.test(tbl)) return documentXml;
+
+  const rowRegex = /<w:tr[\s\S]*?<\/w:tr>/g;
+  const rows = tbl.match(rowRegex);
+  if (!rows || rows.length < 2) return documentXml;
+
+  const targetRow = rows[1];
+  const cellRegex = /<w:tc[\s\S]*?<\/w:tc>/g;
+  const cells = targetRow.match(cellRegex);
+  if (!cells || cells.length < 6) return documentXml;
+
+  const markMap: Record<number, string> = {
+    1: clasificacion === "PUBLICA" ? "x" : "",
+    3: clasificacion === "PUBLICA_CLASIFICADA" ? "x" : "",
+    5: clasificacion === "PUBLICA_RESERVADA" ? "x" : "",
+  };
+
+  let cellIdx = 0;
+  const updatedRow = targetRow.replace(cellRegex, (cellXml) => {
+    const idx = cellIdx++;
+    if (!(idx in markMap)) return cellXml;
+    const mark = markMap[idx];
+    const tcPrMatch = cellXml.match(/<w:tcPr[\s\S]*?<\/w:tcPr>/);
+    const tcPr = tcPrMatch ? tcPrMatch[0] : "";
+    const runXml = mark
+      ? `<w:r><w:rPr><w:rFonts w:ascii="${fontFamily}" w:hAnsi="${fontFamily}" w:cs="${fontFamily}"/><w:b/><w:sz w:val="${halfPoints}"/><w:szCs w:val="${halfPoints}"/></w:rPr><w:t>${mark}</w:t></w:r>`
+      : "";
+    return `<w:tc>${tcPr}<w:p><w:pPr><w:jc w:val="center"/></w:pPr>${runXml}</w:p></w:tc>`;
+  });
+
+  const updatedTbl = tbl.replace(targetRow, updatedRow);
+  return documentXml.replace(tbl, updatedTbl);
+}
+
 export async function POST(request: Request) {
   try {
     const contentType = request.headers.get("content-type") || "";
@@ -288,14 +333,25 @@ export async function POST(request: Request) {
     const templateBuffer = await loadMasterTemplate();
     const zip = new PizZip(templateBuffer);
 
-    const fontFamily = payload.typography?.fontFamily;
-    if (fontFamily && fontFamily !== "Calibri") {
-      for (const xmlPath of ["word/document.xml", "word/styles.xml"]) {
-        const xmlText = zip.file(xmlPath)?.asText();
-        if (xmlText) {
-          zip.file(xmlPath, xmlText.replace(/Calibri/g, fontFamily));
-        }
+    const fontFamily = payload.typography?.fontFamily || "Calibri";
+    const halfPoints = Math.round((payload.typography?.fontSizePt ?? 11) * 2);
+    const clasificacion = payload.report.clasificacionInformacion ?? "PUBLICA";
+
+    for (const xmlPath of ["word/document.xml", "word/styles.xml"]) {
+      let xmlText = zip.file(xmlPath)?.asText();
+      if (!xmlText) continue;
+      if (fontFamily !== "Calibri") {
+        xmlText = xmlText.replace(/Calibri/g, fontFamily);
       }
+      if (xmlPath === "word/document.xml") {
+        xmlText = applyClassificationToDocumentXml(
+          xmlText,
+          clasificacion,
+          fontFamily,
+          halfPoints
+        );
+      }
+      zip.file(xmlPath, xmlText);
     }
 
     const imageModule = new ImageModule({
