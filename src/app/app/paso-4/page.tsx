@@ -556,9 +556,10 @@ export default function Estacion04VistaPreviaPage() {
 
   return (
     <div className="grid h-auto grid-cols-1 items-stretch gap-6 overflow-visible lg:h-[calc(100vh-208px)] lg:grid-cols-12 lg:overflow-hidden print:block print:h-auto print:overflow-visible">
-      {/* Columna Izquierda (4 cols): Tarjeta "Verificación Oficial" compacta, sin recortes ni scroll interno */}
-      <aside className="no-print spatial-card flex h-auto flex-col justify-between gap-2.5 overflow-visible p-4 lg:col-span-4 lg:h-full lg:min-h-0 lg:p-5">
-        <div className="space-y-2.5">
+      {/* Columna Izquierda (4 cols): Tarjeta "Verificación Oficial" en 3 zonas flexibles */}
+      <aside className="no-print spatial-card flex h-auto flex-col justify-between overflow-visible p-4 sm:p-5 lg:col-span-4 lg:h-full lg:min-h-0 lg:overflow-hidden">
+        {/* Zona 1 — Encabezado fijo */}
+        <div className="shrink-0 space-y-1 pb-3">
           <div className="flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-violet-600">
               <Sparkles className="h-3 w-3" />
@@ -588,7 +589,10 @@ export default function Estacion04VistaPreviaPage() {
               </span>
             )}
           </div>
+        </div>
 
+        {/* Zona 2 — Cuerpo desplazable en pantallas de menor altura */}
+        <div className="flex-1 min-h-0 space-y-2.5 pr-1 lg:overflow-y-auto [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-slate-200 hover:[&::-webkit-scrollbar-thumb]:bg-slate-300">
           {/* Lista de validación con checks verdes */}
           <div className="space-y-1.5">
             {validationRows.map((row) => (
@@ -684,10 +688,7 @@ export default function Estacion04VistaPreviaPage() {
               <span>{exportFeedback.message}</span>
             </div>
           )}
-        </div>
 
-        {/* Bloque inferior compacto: Clasificación + Tipografía + Botones Word / PDF */}
-        <div className="space-y-2">
           {/* Selector segmentado de Clasificación de la Información */}
           <div className="space-y-1 rounded-xl border border-slate-200 bg-slate-50/80 p-2.5">
             <span className="block text-[11px] font-bold text-slate-800">
@@ -790,38 +791,38 @@ export default function Estacion04VistaPreviaPage() {
               </div>
             </div>
           </div>
+        </div>
 
-          {/* Botones de exportación Word (.docx) y PDF */}
-          <div className="space-y-1.5">
-            <Button
-              type="button"
-              disabled={isExportingDocx || isExportingPdf}
-              onClick={() => void handleDownloadDocx()}
-              className="h-10 w-full rounded-full bg-[#39A900] text-xs font-semibold text-white shadow-sm hover:bg-[#2E8700]"
-            >
-              {isExportingDocx ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <FileText className="h-3.5 w-3.5" />
-              )}
-              Descargar Informe Oficial (.docx)
-            </Button>
+        {/* Zona 3 — Pie de descarga siempre visible */}
+        <div className="mt-2 shrink-0 space-y-2 border-t border-slate-100 pt-3">
+          <Button
+            type="button"
+            disabled={isExportingDocx || isExportingPdf}
+            onClick={() => void handleDownloadDocx()}
+            className="h-10 w-full rounded-full bg-[#39A900] text-xs font-semibold text-white shadow-sm hover:bg-[#2E8700]"
+          >
+            {isExportingDocx ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <FileText className="h-3.5 w-3.5" />
+            )}
+            Descargar Informe Oficial (.docx)
+          </Button>
 
-            <Button
-              type="button"
-              variant="outline"
-              disabled={isExportingDocx || isExportingPdf}
-              onClick={() => void handleExportPdf()}
-              className="h-10 w-full rounded-full border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50"
-            >
-              {isExportingPdf ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <Printer className="h-3.5 w-3.5 text-[#39A900]" />
-              )}
-              Descargar Informe Oficial (.pdf)
-            </Button>
-          </div>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={isExportingDocx || isExportingPdf}
+            onClick={() => void handleExportPdf()}
+            className="h-9 w-full rounded-full border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50"
+          >
+            {isExportingPdf ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Printer className="h-3.5 w-3.5 text-[#39A900]" />
+            )}
+            Descargar Informe Oficial (.pdf)
+          </Button>
         </div>
       </aside>
 
