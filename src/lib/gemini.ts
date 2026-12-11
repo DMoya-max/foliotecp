@@ -6,6 +6,8 @@ import type {
   GeminiAuditResult,
   GeminiEvidenceResult,
   MonthlyReport,
+  Obligation,
+  ParsedPreviousReport,
   UserProfile,
 } from "@/types";
 
@@ -38,7 +40,7 @@ function parseJsonResponse<T>(rawText: string | undefined, fallbackMsg: string):
 function humanizeGeminiError(err: unknown): string {
   const msg = err instanceof Error ? err.message : String(err);
   if (/API_KEY_INVALID|API key not valid|401|403/i.test(msg)) {
-    return "La API Key ingresada no es válida o no tiene permisos para Gemini 2.5 Flash.";
+    return "La API Key ingresada no es válida o no tiene permisos en Google AI Studio.";
   }
   if (/429|RESOURCE_EXHAUSTED|quota/i.test(msg)) {
     return "Se alcanzó temporalmente el límite gratuito de solicitudes en Google AI Studio. Intenta en unos segundos.";
@@ -46,7 +48,7 @@ function humanizeGeminiError(err: unknown): string {
   if (/fetch|network|Failed to fetch/i.test(msg)) {
     return "No hay conexión estable con Google AI Studio. Puedes continuar editando manualmente.";
   }
-  return msg || "Error al comunicarse con Gemini 2.5 Flash.";
+  return msg || "Error al comunicarse con Gemini AI.";
 }
 
 /**
@@ -474,4 +476,370 @@ export async function auditarInformeAntesDeExportar(input: {
   } catch (err) {
     throw new Error(humanizeGeminiError(err));
   }
+}
+
+const EXTRAER_DOCUMENTO_SCHEMA: Schema = {
+  type: Type.OBJECT,
+  properties: {
+    fullName: {
+      type: Type.STRING,
+      description:
+        "Nombre completo del contratista (ej. 'Julián Darío Londoño Raigosa'). Cadena vacía si no aparece.",
+    },
+    documentId: {
+      type: Type.STRING,
+      description:
+        "Número de cédula de ciudadanía del contratista sin texto adicional (ej. '1027890334').",
+    },
+    documentIssuePlace: {
+      type: Type.STRING,
+      description:
+        "Municipio/departamento de expedición de la cédula (ej. 'Andes (Antioquia)').",
+    },
+    city: {
+      type: Type.STRING,
+      description:
+        "Ciudad de emisión del informe o ejecución del contrato (ej. 'Medellín').",
+    },
+    contractNumber: {
+      type: Type.STRING,
+      description:
+        "Número del contrato SECOP / SENA (ej. 'CO1.PCCNTR.9176625').",
+    },
+    contractYear: {
+      type: Type.INTEGER,
+      description: "Año del contrato (ej. 2026). Usa 0 si no aparece.",
+    },
+    supervisorName: {
+      type: Type.STRING,
+      description:
+        "Nombre completo del supervisor designado del contrato (ej. 'Juan Carlos Daza Rico').",
+    },
+    supervisorRole: {
+      type: Type.STRING,
+      description:
+        "Cargo o rol institucional del supervisor (ej. 'Profesional G10 – Dinamizador Tecnoparque').",
+    },
+    trainingCenter: {
+      type: Type.STRING,
+      description:
+        "Centro de Formación o dependencia SENA (ej. 'Centro de Servicios y Gestión Empresarial').",
+    },
+    regional: {
+      type: Type.STRING,
+      description: "Regional del SENA si se menciona explícitamente.",
+    },
+    paymentTermsText: {
+      type: Type.STRING,
+      description:
+        "Texto literal completo de la cláusula 'Valor y forma de Pago' si aparece.",
+    },
+    monthlyValue: {
+      type: Type.STRING,
+      description:
+        "Valor de la mensualidad o pago mensual si se menciona (ej. '$ 4.700.000 COP').",
+    },
+    contractTermText: {
+      type: Type.STRING,
+      description:
+        "Texto literal del 'Plazo' del contrato (ej. 'hasta el 30 de diciembre de 2026.').",
+    },
+    contractObject: {
+      type: Type.STRING,
+      description: "Texto literal completo del 'Objeto' del contrato.",
+    },
+    socialSecurityNumber: {
+      type: Type.STRING,
+      description:
+        "Número de planilla de seguridad social / PILA si aparece (ej. '1085504899').",
+    },
+    socialSecurityOperator: {
+      type: Type.STRING,
+      description:
+        "Operador de pago de planilla PILA si aparece (ej. 'Pago Simple', 'SOI', 'Aportes en Línea').",
+    },
+    obligaciones: {
+      type: Type.ARRAY,
+      description:
+        "Lista completa y ordenada de TODAS las obligaciones / responsabilidades contractuales del contratista.",
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          orden: {
+            type: Type.INTEGER,
+            description: "Número secuencial de la obligación (1, 2, 3...).",
+          },
+          literal: {
+            type: Type.STRING,
+            description:
+              "Texto LITERAL e ÍNTEGRO de la obligación o responsabilidad contractual (sin resumir, sin recortar y sin mezclar con acciones realizadas ni anexos).",
+          },
+          accion_realizada: {
+            type: Type.STRING,
+            description:
+              "Texto de la columna 'Acciones realizadas' para esta obligación si el documento es un informe previo; cadena vacía si no tiene acciones o si está marcada como no realizada / no aplica.",
+          },
+          inactiva: {
+            type: Type.BOOLEAN,
+            description:
+              "true únicamente si en el informe se indica que durante el periodo no se realizó esta actividad o no aplica.",
+          },
+        },
+        required: ["orden", "literal", "accion_realizada", "inactiva"],
+      },
+    },
+  },
+  required: [
+    "fullName",
+    "documentId",
+    "documentIssuePlace",
+    "city",
+    "contractNumber",
+    "contractYear",
+    "supervisorName",
+    "supervisorRole",
+    "trainingCenter",
+    "regional",
+    "paymentTermsText",
+    "monthlyValue",
+    "contractTermText",
+    "contractObject",
+    "socialSecurityNumber",
+    "socialSecurityOperator",
+    "obligaciones",
+  ],
+};
+
+interface RawExtractedDocumentJson {
+  fullName: string;
+  documentId: string;
+  documentIssuePlace: string;
+  city: string;
+  contractNumber: string;
+  contractYear: number;
+  supervisorName: string;
+  supervisorRole: string;
+  trainingCenter: string;
+  regional: string;
+  paymentTermsText: string;
+  monthlyValue: string;
+  contractTermText: string;
+  contractObject: string;
+  socialSecurityNumber: string;
+  socialSecurityOperator: string;
+  obligaciones: Array<{
+    orden: number;
+    literal: string;
+    accion_realizada: string;
+    inactiva: boolean;
+  }>;
+}
+
+export interface ExtraerDocumentoInput {
+  apiKey: string;
+  extractedText?: string;
+  pdfBase64?: string;
+  fileName?: string;
+}
+
+function trimTextBeforeAnnexGallery(rawText: string): string {
+  const clean = rawText.trim();
+  if (clean.length <= 36000) return clean;
+  // Si el documento es muy largo por los pies de foto de ANEXOS al final, cortar en la sección ANEXOS posterior a la firma
+  const anexosMatch = clean.search(/\nANEXOS\s*\nAnexo\s+1(?:\.1)?\b/i);
+  if (anexosMatch > 1500) {
+    return clean.slice(0, Math.min(anexosMatch, 42000));
+  }
+  return clean.slice(0, 42000);
+}
+
+/**
+ * Agente 4 (temperature: 0.1): Extrae con IA todas las responsabilidades / obligaciones
+ * contractuales literales, acciones de referencia y metadatos del contrato/informe
+ * a partir de un archivo .docx, .pdf (digital o escaneado) o texto.
+ */
+export async function extraerResponsabilidadesDocumento(
+  input: ExtraerDocumentoInput
+): Promise<ParsedPreviousReport> {
+  try {
+    const ai = createClient(input.apiKey);
+    const trimmedText = input.extractedText
+      ? trimTextBeforeAnnexGallery(input.extractedText)
+      : "";
+
+    const parts: Array<
+      | { text: string }
+      | { inlineData: { data: string; mimeType: string } }
+    > = [];
+
+    if (input.pdfBase64) {
+      parts.push({
+        inlineData: {
+          data: input.pdfBase64,
+          mimeType: "application/pdf",
+        },
+      });
+    }
+
+    const promptHeader = [
+      `Archivo fuente: ${input.fileName || "documento_contractual"}`,
+      "Extrae TODAS las responsabilidades / obligaciones contractuales del contratista y los datos del encabezado/contrato.",
+    ];
+
+    if (trimmedText.length > 0) {
+      promptHeader.push(
+        "CONTENIDO EXTRAÍDO DEL DOCUMENTO:\n" + trimmedText
+      );
+    }
+
+    parts.push({ text: promptHeader.join("\n\n") });
+
+    const response = await ai.models.generateContent({
+      model: GEMINI_MODEL,
+      contents: parts,
+      config: {
+        temperature: 0.1,
+        responseMimeType: "application/json",
+        responseSchema: EXTRAER_DOCUMENTO_SCHEMA,
+        systemInstruction: [
+          "Eres un extractor documental jurídico-técnico especializado en informes de ejecución contractual SENA (formato GCCON-F-087 V3) y contratos SECOP.",
+          "Tu objetivo principal es extraer el 100% de las RESPONSABILIDADES / OBLIGACIONES CONTRACTUALES del contratista junto con los metadatos del oficio.",
+          "Reglas estrictas e innegociables:",
+          "1. En informes GCCON-F-087 V3 existe una tabla 'Ejecución mensual de actividades' con columnas: 'Nro. | Obligaciones | Acciones realizadas | Evidencias'.",
+          "   - `literal` DEBE contener ÚNICAMENTE el texto íntegro y exacto de la columna 'Obligaciones' (o 'Responsabilidades' / 'Obligaciones específicas' si es un contrato). PROHIBIDO resumir, parafrasear o truncar palabras.",
+          "   - `accion_realizada` DEBE contener el texto de la columna 'Acciones realizadas' de esa fila (vacío si dice 'Durante este periodo objeto de pago no se realizó esta actividad' o 'No aplica').",
+          "   - `inactiva` es true SOLO cuando la fila indica que no se realizó la actividad en el periodo o 'No aplica'.",
+          "2. NO incluyas filas de la tabla de desplazamientos/viajes ni los pies de foto de la galería final 'ANEXOS' como obligaciones.",
+          "3. Extrae TODAS las obligaciones numeradas (ej. de la 1 a la 15 o las que tenga el documento) sin omitir ninguna.",
+          "4. Para `documentId` extrae la cédula del CONTRATISTA (no la de asistentes en listas de asistencia de los anexos).",
+        ].join("\n"),
+      },
+    });
+
+    const raw = parseJsonResponse<RawExtractedDocumentJson>(
+      response.text,
+      "No se pudo interpretar el JSON de extracción documental con IA."
+    );
+
+    const obligations: Obligation[] = [];
+    const referenceActions: Record<number, string> = {};
+    const inactivityOrders: number[] = [];
+
+    const sortedItems = Array.isArray(raw.obligaciones)
+      ? [...raw.obligaciones]
+          .filter((item) => item && typeof item.literal === "string" && item.literal.trim().length >= 10)
+          .sort((a, b) => (a.orden || 0) - (b.orden || 0))
+      : [];
+
+    sortedItems.forEach((item, idx) => {
+      const literal = item.literal.replace(/\s+/g, " ").trim();
+      if (obligations.some((existing) => existing.literal === literal)) {
+        return;
+      }
+      const order = obligations.length + 1;
+      obligations.push({
+        id: `ob-parsed-${idx + 1}`,
+        order,
+        literal,
+      });
+
+      const actionClean = (item.accion_realizada || "").trim();
+      if (item.inactiva) {
+        inactivityOrders.push(order);
+      } else if (actionClean.length >= 10) {
+        referenceActions[order] = actionClean;
+      }
+    });
+
+    const cleanOpt = (val?: string): string | undefined => {
+      const t = val?.trim();
+      return t && t.length > 0 ? t : undefined;
+    };
+
+    return {
+      fullName: cleanOpt(raw.fullName),
+      documentId: cleanOpt(raw.documentId),
+      documentIssuePlace: cleanOpt(raw.documentIssuePlace),
+      city: cleanOpt(raw.city),
+      contractNumber: cleanOpt(raw.contractNumber),
+      contractYear:
+        typeof raw.contractYear === "number" &&
+        raw.contractYear >= 2020 &&
+        raw.contractYear <= 2035
+          ? raw.contractYear
+          : undefined,
+      supervisorName: cleanOpt(raw.supervisorName),
+      supervisorRole: cleanOpt(raw.supervisorRole),
+      trainingCenter: cleanOpt(raw.trainingCenter),
+      regional: cleanOpt(raw.regional),
+      paymentTermsText: cleanOpt(raw.paymentTermsText),
+      monthlyValue: cleanOpt(raw.monthlyValue),
+      contractTermText: cleanOpt(raw.contractTermText),
+      contractObject: cleanOpt(raw.contractObject),
+      socialSecurityNumber: cleanOpt(raw.socialSecurityNumber),
+      socialSecurityOperator: cleanOpt(raw.socialSecurityOperator),
+      obligations,
+      referenceActions,
+      inactivityOrders,
+    };
+  } catch (err) {
+    throw new Error(humanizeGeminiError(err));
+  }
+}
+
+/**
+ * Combina la extracción determinística (XML/PDF) con la extracción neuronal (Gemini),
+ * priorizando la lista de responsabilidades más completa y preservando campos como signatureBase64.
+ */
+export function mergeParsedReports(
+  deterministic: ParsedPreviousReport,
+  aiParsed: ParsedPreviousReport
+): ParsedPreviousReport {
+  const preferAiObligations =
+    aiParsed.obligations.length >= deterministic.obligations.length &&
+    aiParsed.obligations.length > 0;
+
+  const chosenObligations = preferAiObligations
+    ? aiParsed.obligations
+    : deterministic.obligations;
+
+  const mergedRefActions: Record<number, string> = {
+    ...(deterministic.referenceActions ?? {}),
+    ...(aiParsed.referenceActions ?? {}),
+  };
+
+  const mergedInactivity = Array.from(
+    new Set([
+      ...(deterministic.inactivityOrders ?? []),
+      ...(aiParsed.inactivityOrders ?? []),
+    ])
+  ).sort((a, b) => a - b);
+
+  return {
+    fullName: aiParsed.fullName || deterministic.fullName,
+    documentId: aiParsed.documentId || deterministic.documentId,
+    documentIssuePlace:
+      aiParsed.documentIssuePlace || deterministic.documentIssuePlace,
+    city: aiParsed.city || deterministic.city,
+    contractNumber: aiParsed.contractNumber || deterministic.contractNumber,
+    contractYear: aiParsed.contractYear || deterministic.contractYear,
+    contractObject: aiParsed.contractObject || deterministic.contractObject,
+    paymentTermsText:
+      aiParsed.paymentTermsText || deterministic.paymentTermsText,
+    monthlyValue: aiParsed.monthlyValue || deterministic.monthlyValue,
+    contractTermText:
+      aiParsed.contractTermText || deterministic.contractTermText,
+    regional: aiParsed.regional || deterministic.regional,
+    trainingCenter: aiParsed.trainingCenter || deterministic.trainingCenter,
+    supervisorName: aiParsed.supervisorName || deterministic.supervisorName,
+    supervisorRole: aiParsed.supervisorRole || deterministic.supervisorRole,
+    socialSecurityNumber:
+      aiParsed.socialSecurityNumber || deterministic.socialSecurityNumber,
+    socialSecurityOperator:
+      aiParsed.socialSecurityOperator || deterministic.socialSecurityOperator,
+    obligations: chosenObligations,
+    referenceActions: mergedRefActions,
+    inactivityOrders: mergedInactivity,
+    signatureBase64: deterministic.signatureBase64 || aiParsed.signatureBase64,
+  };
 }

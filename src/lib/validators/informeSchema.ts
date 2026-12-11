@@ -16,6 +16,22 @@ export const ALLOWED_DOCX_MIME_TYPES = [
   "",
 ] as const;
 
+export const ALLOWED_IMPORT_DOCUMENT_MIME_TYPES = [
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "application/pdf",
+  "text/plain",
+  "text/markdown",
+  "application/octet-stream",
+  "",
+] as const;
+
+export const ALLOWED_IMPORT_DOCUMENT_EXTENSIONS = [
+  ".docx",
+  ".pdf",
+  ".txt",
+  ".md",
+] as const;
+
 export const MAX_IMAGE_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB
 export const MAX_SIGNATURE_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
 export const MAX_DOCX_SIZE_BYTES = 20 * 1024 * 1024; // 20 MB

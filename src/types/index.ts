@@ -136,6 +136,7 @@ export interface ParsedPreviousReport {
   contractYear?: number;
   contractObject?: string;
   paymentTermsText?: string;
+  monthlyValue?: string;
   contractTermText?: string;
   regional?: string;
   trainingCenter?: string;
@@ -144,8 +145,12 @@ export interface ParsedPreviousReport {
   obligations: Obligation[];
   /** Última acción registrada por orden de obligación en el informe importado. */
   referenceActions?: Record<number, string>;
+  /** Números de orden marcados explícitamente como inactivos / "No aplica" en el documento importado. */
+  inactivityOrders?: number[];
   socialSecurityNumber?: string;
   socialSecurityOperator?: string;
+  /** Firma manuscrita extraída y normalizada en PNG transparente (base64 sin prefijo data:) si se detectó en el .docx. */
+  signatureBase64?: string;
 }
 
 export interface AnnexMapping {
