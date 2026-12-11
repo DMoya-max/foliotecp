@@ -1,0 +1,15 @@
+export {
+  DEFAULT_DOCUMENT_FONT,
+  DEFAULT_DOCUMENT_FONT_SIZE_PT,
+  INACTIVITY_STANDARD_TEXT,
+  buildAnnexMappings,
+  buildGcconDocument,
+  formatActionBullets,
+  formatSpanishDateLong,
+  formatSpanishDayMonth,
+  generateGcconDocx,
+  getEvidenceCaptures,
+  getSpanishMonthName,
+  type DocumentFontFamily,
+  type DocxBuildOptions,
+} from "@/features/report/docx-generator";

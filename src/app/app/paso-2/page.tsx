@@ -1,0 +1,354 @@
+"use client";
+
+import * as React from "react";
+import {
+  FileSpreadsheet,
+  Banknote,
+  Plane,
+  ArrowRight,
+  Plus,
+  Trash2,
+} from "lucide-react";
+import { useWizard } from "@/hooks/use-wizard";
+import { StationEyebrow } from "@/components/atoms";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { Button } from "@/components/ui/button";
+import type { TravelRow } from "@/types";
+
+const MONTHS = [
+  "Enero",
+  "Febrero",
+  "Marzo",
+  "Abril",
+  "Mayo",
+  "Junio",
+  "Julio",
+  "Agosto",
+  "Septiembre",
+  "Octubre",
+  "Noviembre",
+  "Diciembre",
+];
+
+function computeMonthBounds(year: number, month: number) {
+  const start = new Date(year, month - 1, 1);
+  const end = new Date(year, month, 0);
+  const fmt = (d: Date) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
+      d.getDate()
+    ).padStart(2, "0")}`;
+  return { periodStart: fmt(start), periodEnd: fmt(end) };
+}
+
+export default function Estacion02PeriodoPage() {
+  const { activeReport, updateActiveReport, goToStep, isLoading } = useWizard();
+
+  const [month, setMonth] = React.useState(11);
+  const [year, setYear] = React.useState(2026);
+  const [periodStart, setPeriodStart] = React.useState("2026-11-01");
+  const [periodEnd, setPeriodEnd] = React.useState("2026-11-30");
+  const [socialSecurityNumber, setSocialSecurityNumber] =
+    React.useState("PS-98451203");
+  const [monthlyValue, setMonthlyValue] = React.useState("$ 6.800.000 COP");
+  const [hasTravels, setHasTravels] = React.useState(false);
+  const [travels, setTravels] = React.useState<TravelRow[]>([]);
+  const hydratedRef = React.useRef(false);
+
+  React.useEffect(() => {
+    if (isLoading || !activeReport || hydratedRef.current) return;
+    hydratedRef.current = true;
+    setMonth(activeReport.month);
+    setYear(activeReport.year);
+    setPeriodStart(activeReport.periodStart);
+    setPeriodEnd(activeReport.periodEnd);
+    setSocialSecurityNumber(activeReport.socialSecurityNumber || "PS-98451203");
+    setMonthlyValue(activeReport.monthlyValue || "$ 6.800.000 COP");
+    setHasTravels(activeReport.hasTravels);
+    setTravels(activeReport.travels);
+  }, [isLoading, activeReport]);
+
+  const handleMonthChange = (nextMonth: number) => {
+    setMonth(nextMonth);
+    const bounds = computeMonthBounds(year, nextMonth);
+    setPeriodStart(bounds.periodStart);
+    setPeriodEnd(bounds.periodEnd);
+  };
+
+  const handleAddTravel = () => {
+    setTravels((prev) => [
+      ...prev,
+      {
+        id:
+          typeof crypto !== "undefined" && "randomUUID" in crypto
+            ? crypto.randomUUID()
+            : `tr-${Date.now()}`,
+        orderNumber: "",
+        destination: "",
+        startDate: periodStart,
+        endDate: periodStart,
+        purpose: "",
+      },
+    ]);
+  };
+
+  const handleUpdateTravel = (
+    id: string,
+    field: keyof TravelRow,
+    value: string
+  ) => {
+    setTravels((prev) =>
+      prev.map((row) => (row.id === id ? { ...row, [field]: value } : row))
+    );
+  };
+
+  const handleRemoveTravel = (id: string) => {
+    setTravels((prev) => prev.filter((r) => r.id !== id));
+  };
+
+  const handleContinue = async () => {
+    await updateActiveReport({
+      month,
+      year,
+      periodStart,
+      periodEnd,
+      socialSecurityNumber: socialSecurityNumber.trim(),
+      monthlyValue: monthlyValue.trim(),
+      hasTravels,
+      travels: hasTravels ? travels : [],
+    });
+    goToStep(3);
+  };
+
+  return (
+    <div className="mx-auto w-full max-w-4xl space-y-7 pt-4">
+      {/* Cabecera Centrada */}
+      <div className="text-center">
+        <StationEyebrow accent="sena" className="text-xs tracking-wider">
+          ESTACIÓN 02 • VENTANA TEMPORAL
+        </StationEyebrow>
+        <h1 className="mt-1.5 text-3xl font-bold tracking-tight text-slate-900 lg:text-4xl">
+          Parámetros del Periodo Mensual
+        </h1>
+        <p className="mx-auto mt-2 max-w-2xl text-base text-slate-500">
+          Configura las fechas de ejecución, seguridad social y desplazamientos
+          que alimentarán el encabezado oficial GCCON-F-087 V3.
+        </p>
+      </div>
+
+      {/* Tarjeta Central Amplia */}
+      <section className="space-y-6 rounded-2xl border border-slate-200/90 bg-white p-8 shadow-lg">
+        {/* Fila 1: 3 columnas */}
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
+          <div className="rounded-xl border border-slate-200/80 bg-slate-50 p-4">
+            <Label
+              htmlFor="st2-month"
+              className="text-sm font-medium text-slate-700"
+            >
+              Mes del Informe
+            </Label>
+            <select
+              id="st2-month"
+              value={month}
+              onChange={(e) => handleMonthChange(Number(e.target.value))}
+              className="mt-2 flex h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-base font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#39A900]"
+            >
+              {MONTHS.map((label, idx) => (
+                <option key={label} value={idx + 1}>
+                  {label} {year}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="rounded-xl border border-slate-200/80 bg-slate-50 p-4">
+            <Label
+              htmlFor="st2-start"
+              className="text-sm font-medium text-slate-700"
+            >
+              Fecha de Inicio
+            </Label>
+            <Input
+              id="st2-start"
+              type="date"
+              value={periodStart}
+              onChange={(e) => setPeriodStart(e.target.value)}
+              className="mt-2 h-11 rounded-xl border-slate-200 bg-white font-mono text-base text-slate-900"
+            />
+          </div>
+
+          <div className="rounded-xl border border-slate-200/80 bg-slate-50 p-4">
+            <Label
+              htmlFor="st2-end"
+              className="text-sm font-medium text-slate-700"
+            >
+              Fecha de Fin
+            </Label>
+            <Input
+              id="st2-end"
+              type="date"
+              value={periodEnd}
+              onChange={(e) => setPeriodEnd(e.target.value)}
+              className="mt-2 h-11 rounded-xl border-slate-200 bg-white font-mono text-base text-slate-900"
+            />
+          </div>
+        </div>
+
+        {/* Fila 2: 2 columnas */}
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+          <div className="rounded-xl border border-slate-200/80 bg-slate-50 p-4">
+            <Label
+              htmlFor="st2-pila"
+              className="text-sm font-medium text-slate-700"
+            >
+              Número de Planilla Pago Simple
+            </Label>
+            <div className="relative mt-2">
+              <FileSpreadsheet className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
+              <Input
+                id="st2-pila"
+                value={socialSecurityNumber}
+                onChange={(e) => setSocialSecurityNumber(e.target.value)}
+                placeholder="PS-98451203"
+                className="h-11 rounded-xl border-slate-200 bg-white pl-11 font-mono text-base font-medium text-slate-900"
+              />
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-slate-200/80 bg-slate-50 p-4">
+            <Label
+              htmlFor="st2-value"
+              className="text-sm font-medium text-slate-700"
+            >
+              Valor Mensual del Periodo
+            </Label>
+            <div className="relative mt-2">
+              <Banknote className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-[#39A900]" />
+              <Input
+                id="st2-value"
+                value={monthlyValue}
+                onChange={(e) => setMonthlyValue(e.target.value)}
+                placeholder="$ 6.800.000 COP"
+                className="h-11 rounded-xl border-slate-200 bg-white pl-11 font-mono text-base font-semibold text-slate-900"
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Fila 3: Desplazamientos y Comisiones */}
+        <div className="rounded-xl border border-slate-200/80 bg-slate-50 p-5">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-3.5">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600">
+                <Plane className="h-5 w-5" />
+              </div>
+              <div>
+                <p className="text-base font-bold text-slate-900">
+                  Desplazamientos y Comisiones
+                </p>
+                <p className="text-sm text-slate-500">
+                  ¿Realizaste desplazamientos fuera de la sede habitual durante
+                  este mes?
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3.5">
+              <span className="rounded-full border border-slate-200 bg-white px-3.5 py-1.5 font-mono text-xs font-medium text-slate-600">
+                {hasTravels
+                  ? `${travels.length} registro(s)`
+                  : "Automático: N/A"}
+              </span>
+              <Switch
+                checked={hasTravels}
+                onCheckedChange={(checked) => {
+                  setHasTravels(checked);
+                  if (checked && travels.length === 0) {
+                    handleAddTravel();
+                  }
+                }}
+                aria-label="Activar desplazamientos y comisiones"
+              />
+            </div>
+          </div>
+
+          {hasTravels && (
+            <div className="mt-5 space-y-3 border-t border-slate-200 pt-5">
+              {travels.map((tr) => (
+                <div
+                  key={tr.id}
+                  className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-white p-3.5 sm:grid-cols-12"
+                >
+                  <Input
+                    placeholder="Orden (OV-001)"
+                    value={tr.orderNumber}
+                    onChange={(e) =>
+                      handleUpdateTravel(tr.id, "orderNumber", e.target.value)
+                    }
+                    className="h-10 text-sm sm:col-span-3"
+                  />
+                  <Input
+                    placeholder="Destino"
+                    value={tr.destination}
+                    onChange={(e) =>
+                      handleUpdateTravel(tr.id, "destination", e.target.value)
+                    }
+                    className="h-10 text-sm sm:col-span-3"
+                  />
+                  <Input
+                    type="date"
+                    value={tr.startDate}
+                    onChange={(e) =>
+                      handleUpdateTravel(tr.id, "startDate", e.target.value)
+                    }
+                    className="h-10 text-sm sm:col-span-2"
+                  />
+                  <Input
+                    placeholder="Objeto del viaje"
+                    value={tr.purpose}
+                    onChange={(e) =>
+                      handleUpdateTravel(tr.id, "purpose", e.target.value)
+                    }
+                    className="h-10 text-sm sm:col-span-3"
+                  />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => handleRemoveTravel(tr.id)}
+                    className="h-10 w-10 text-red-600 hover:bg-red-50 sm:col-span-1"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </div>
+              ))}
+
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleAddTravel}
+                className="h-10 rounded-xl text-sm"
+              >
+                <Plus className="h-4 w-4 text-[#39A900]" />
+                Agregar desplazamiento
+              </Button>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* Acción Inferior */}
+      <div className="flex justify-end">
+        <Button
+          type="button"
+          onClick={handleContinue}
+          className="h-12 rounded-xl bg-[#39A900] px-7 text-sm font-semibold text-white shadow-sm hover:bg-[#2E8700]"
+        >
+          Ir al Estudio de Tarjetas
+          <ArrowRight className="h-4 w-4" />
+        </Button>
+      </div>
+    </div>
+  );
+}
