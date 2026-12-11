@@ -18,6 +18,7 @@ import { useBlobUrl } from "@/hooks/use-blob-url";
 import { LandingTemplate } from "@/components/templates";
 import { GlassCard } from "@/components/atoms";
 import { ApiKeyModal } from "@/components/modals/ApiKeyModal";
+import { InstallPwaButton } from "@/components/pwa/InstallPwaButton";
 
 const ACTIVE_REPORT_STORAGE_KEY = "foliotec_active_report_id";
 const MONTH_NAMES = [
@@ -158,6 +159,7 @@ export default function HomePage() {
                 <History className="h-4 w-4 text-slate-500" />
                 Ver Borradores Guardados
               </Link>
+              <InstallPwaButton variant="hero" />
             </div>
 
             {/* Acceso rápido automático solo si el usuario ya guardó datos reales en IndexedDB */}

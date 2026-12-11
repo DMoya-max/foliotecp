@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Home, Sparkles } from "lucide-react";
 import { SignaturePreviewBadge } from "@/components/molecules";
+import { InstallPwaButton } from "@/components/pwa/InstallPwaButton";
 import { cn } from "@/components/ui/cn";
 
 export interface TopCornerCapsulesProps {
@@ -46,8 +47,9 @@ export function TopCornerCapsules({
         </span>
       </Link>
 
-      {/* Cápsula Esquina Superior Derecha: IA BYOK, Contratista, Firma y Botón Hogar */}
+      {/* Cápsula Esquina Superior Derecha: Instalar PWA, IA BYOK, Contratista, Firma y Botón Hogar */}
       <div className="pointer-events-auto flex min-w-0 items-center gap-1.5 sm:gap-2.5">
+        {pathname !== "/" && <InstallPwaButton variant="navbar" />}
         {onOpenAiConfig && (
           <button
             type="button"
