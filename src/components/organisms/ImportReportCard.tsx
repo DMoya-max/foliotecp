@@ -127,25 +127,37 @@ export function ImportReportCard({
             </p>
 
             <div className="mt-2.5 flex flex-wrap items-center gap-2">
-              <StatusPill variant="sena" dot mono>
-                {contractNumber || "CO1.PCCNTR.9176625"}
-                <Check className="h-3 w-3" />
-              </StatusPill>
+              {contractNumber.trim() ? (
+                <StatusPill variant="sena" dot mono>
+                  {contractNumber.trim()}
+                  <Check className="h-3 w-3" />
+                </StatusPill>
+              ) : (
+                <StatusPill variant="neutral">
+                  Sin contrato cargado aún
+                </StatusPill>
+              )}
 
-              <StatusPill variant="sena">
-                {obligationsCount} Obligaciones extraídas
-                <Check className="h-3 w-3" />
-              </StatusPill>
+              {obligationsCount > 0 && (
+                <StatusPill variant="sena">
+                  {obligationsCount} Obligaciones extraídas
+                  <Check className="h-3 w-3" />
+                </StatusPill>
+              )}
 
-              <StatusPill variant="violet">
-                <Sparkles className="h-3 w-3" />
-                Supervisor: {supervisorShortName}
-              </StatusPill>
+              {supervisorShortName.trim() && (
+                <StatusPill variant="violet">
+                  <Sparkles className="h-3 w-3" />
+                  Supervisor: {supervisorShortName.trim()}
+                </StatusPill>
+              )}
             </div>
 
-            <p className="mt-1.5 font-mono text-[11px] text-slate-400">
-              Fuente: {sourceFileName || "Informe_Octubre_2026_GCCON-F-087.docx"}
-            </p>
+            {sourceFileName && (
+              <p className="mt-1.5 font-mono text-[11px] text-slate-400">
+                Fuente: {sourceFileName}
+              </p>
+            )}
           </div>
         </div>
 

@@ -3,8 +3,8 @@
 import * as React from "react";
 
 /**
- * Crea y revoca un Object URL para un Blob sin invocar setState síncronamente
- * dentro del cuerpo de un efecto (compatible con React 19 strict hooks).
+ * Crea y revoca un Object URL únicamente cuando cambia la instancia real del Blob,
+ * manteniendo la URL previa estable durante transiciones para evitar parpadeos.
  */
 export function useBlobUrl(blob: Blob | null | undefined): string | null {
   const [entry, setEntry] = React.useState<{
@@ -27,5 +27,6 @@ export function useBlobUrl(blob: Blob | null | undefined): string | null {
     };
   }, [blob]);
 
-  return blob && entry?.blob === blob ? entry.url : null;
+  if (!blob) return null;
+  return entry?.blob === blob ? entry.url : (entry?.url ?? null);
 }

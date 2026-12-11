@@ -62,7 +62,7 @@ export function buildEmptyReport(
     socialSecurityNumber: overrides?.socialSecurityNumber ?? "",
     socialSecurityOperator: overrides?.socialSecurityOperator ?? "Pago Simple",
     socialSecurityPaymentDate: overrides?.socialSecurityPaymentDate ?? "",
-    monthlyValue: overrides?.monthlyValue ?? "$ 6.800.000 COP",
+    monthlyValue: overrides?.monthlyValue ?? "",
     epsName: overrides?.epsName ?? "",
     pensionFundName: overrides?.pensionFundName ?? "",
     arlName: overrides?.arlName ?? "",
@@ -77,9 +77,34 @@ export function buildEmptyReport(
   };
 }
 
+let cachedSignatureRef: { key: string; blob: Blob } | null = null;
+
+function stabilizeProfileSignature(
+  record: UserProfile | undefined
+): UserProfile | null {
+  if (!record) {
+    cachedSignatureRef = null;
+    return null;
+  }
+  if (!record.signatureBlob) {
+    cachedSignatureRef = null;
+    return record;
+  }
+  const key = `${record.signatureUpdatedAt ?? ""}:${record.signatureBlob.size}:${record.signatureBlob.type}`;
+  if (cachedSignatureRef && cachedSignatureRef.key === key) {
+    return {
+      ...record,
+      signatureBlob: cachedSignatureRef.blob,
+    };
+  }
+  cachedSignatureRef = { key, blob: record.signatureBlob };
+  return record;
+}
+
 export function useIndexedDB() {
   const profile = useLiveQuery(
-    async () => (await db.profiles.get(PRIMARY_PROFILE_ID)) ?? null,
+    async () =>
+      stabilizeProfileSignature(await db.profiles.get(PRIMARY_PROFILE_ID)),
     [],
     undefined
   );

@@ -275,7 +275,7 @@ export function buildClonedReportForNextPeriod(
     socialSecurityNumber: "",
     socialSecurityOperator: source.socialSecurityOperator || "Pago Simple",
     socialSecurityPaymentDate: "",
-    monthlyValue: source.monthlyValue || "$ 6.800.000 COP",
+    monthlyValue: source.monthlyValue || "",
     epsName: source.epsName || "",
     pensionFundName: source.pensionFundName || "",
     arlName: source.arlName || "",

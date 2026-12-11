@@ -51,33 +51,26 @@ export function OfficialDocxSheet({
   className,
   onSelectObligation,
 }: OfficialDocxSheetProps) {
-  const city = profile?.city?.trim() || "Medellín";
-  const issuePlace =
-    profile?.documentIssuePlace?.trim() || "Medellín (Antioquia)";
+  const city = profile?.city?.trim() || "__________";
+  const issuePlace = profile?.documentIssuePlace?.trim() || "__________";
   const contractYear = profile?.contractYear || report.year;
-  const contractNumber = profile?.contractNumber || "CO1.PCCNTR.0000000";
-  const fullName = profile?.fullName || "Contratista SENA";
-  const documentId = profile?.documentId || "—";
-  const supervisorName = profile?.supervisorName || "Supervisor Designado";
-  const supervisorRole =
-    profile?.supervisorRole || "Profesional G10 – Dinamizador Tecnoparque";
-  const trainingCenter =
-    profile?.trainingCenter || "Centro de Servicios y Gestión Empresarial";
+  const contractNumber = profile?.contractNumber?.trim() || "__________";
+  const fullName = profile?.fullName?.trim() || "__________";
+  const documentId = profile?.documentId?.trim() || "__________";
+  const supervisorName = profile?.supervisorName?.trim() || "__________";
+  const supervisorRole = profile?.supervisorRole?.trim() || "__________";
+  const trainingCenter = profile?.trainingCenter?.trim() || "__________";
 
   const generationDateText = formatSpanishDateLong(report.periodEnd);
   const periodStartText = formatSpanishDayMonth(report.periodStart);
   const periodEndText = formatSpanishDateLong(report.periodEnd);
   const paymentTerms =
     profile?.paymentTermsText?.trim() ||
-    `Se fija como valor mensual del periodo la suma de ${
-      report.monthlyValue || "$ 6.800.000 COP"
-    }, pagadero previa presentación del informe mensual de ejecución contractual.`;
-  const contractTerm =
-    profile?.contractTermText?.trim() ||
-    `hasta el 30 de diciembre de ${contractYear}.`;
-  const contractObject =
-    profile?.contractObject?.trim() ||
-    "Prestar servicios personales para apoyar técnicamente la ejecución de las actividades contractuales en el centro de formación.";
+    (report.monthlyValue?.trim()
+      ? `Se fija como valor mensual del periodo la suma de ${report.monthlyValue.trim()}, pagadero previa presentación del informe mensual de ejecución contractual.`
+      : "__________");
+  const contractTerm = profile?.contractTermText?.trim() || "__________";
+  const contractObject = profile?.contractObject?.trim() || "__________";
   const planillaOperator = report.socialSecurityOperator?.trim() || "Pago Simple";
   const planillaMonth = getSpanishMonthName(report.month);
 

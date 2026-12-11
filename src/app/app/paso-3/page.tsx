@@ -217,7 +217,29 @@ export default function Estacion03TarjetasPage() {
 
   const persistObligations = React.useCallback(
     async (nextObligations: Obligation[]) => {
-      if (!profile) return;
+      if (!profile) {
+        await upsertProfile({
+          fullName: "",
+          documentId: "",
+          documentIssuePlace: "",
+          city: "",
+          contractNumber: "",
+          contractYear: new Date().getFullYear(),
+          contractObject: "",
+          paymentTermsText: "",
+          contractTermText: "",
+          regional: "",
+          trainingCenter: "",
+          supervisorName: "",
+          supervisorRole: "",
+          obligations: nextObligations,
+          obligationsLocked: false,
+          sourceFileName: null,
+          signatureBlob: null,
+          signatureUpdatedAt: null,
+        });
+        return;
+      }
       const { id: _id, updatedAt: _updatedAt, ...rest } = profile;
       void _id;
       void _updatedAt;
@@ -240,7 +262,6 @@ export default function Estacion03TarjetasPage() {
   };
 
   const handleAddObligation = async () => {
-    if (!profile) return;
     const newId =
       typeof crypto !== "undefined" && "randomUUID" in crypto
         ? `ob-${crypto.randomUUID().slice(0, 8)}`
@@ -327,12 +348,26 @@ export default function Estacion03TarjetasPage() {
           Aún no hay obligaciones cargadas en tu perfil
         </p>
         <p className="mt-1 text-xs text-slate-500">
-          Completa la Estación 01 para importar o sincronizar tus obligaciones
-          contractuales literales.
+          Puedes agregar tus obligaciones manualmente aquí o importar un informe
+          previo (.docx) desde la Estación 01.
         </p>
-        <Button asChild className="mt-4 rounded-xl bg-[#2E8700] text-xs">
-          <Link href="/app/paso-1">Ir a Estación 01</Link>
-        </Button>
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+          <Button
+            type="button"
+            onClick={() => void handleAddObligation()}
+            className="rounded-xl bg-[#39A900] text-xs text-white hover:bg-[#2E8700]"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            Crear primera obligación
+          </Button>
+          <Button
+            asChild
+            variant="outline"
+            className="rounded-xl border-slate-200 text-xs"
+          >
+            <Link href="/app/paso-1">Ir a Estación 01</Link>
+          </Button>
+        </div>
       </div>
     );
   }

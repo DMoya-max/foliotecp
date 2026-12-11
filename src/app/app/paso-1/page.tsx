@@ -11,59 +11,6 @@ import {
 } from "@/components/organisms";
 import type { Obligation, ParsedPreviousReport, UserProfile } from "@/types";
 
-const DEMO_OBLIGATIONS: Obligation[] = [
-  {
-    id: "ob-01",
-    order: 1,
-    literal:
-      "Diseñar, desarrollar, probar y documentar los módulos de software asignados para el sistema de gestión académica del SENA, cumpliendo con los estándares de arquitectura, seguridad y control de versiones establecidos por la entidad.",
-  },
-  {
-    id: "ob-02",
-    order: 2,
-    literal:
-      "Elaborar y mantener actualizada la documentación técnica, manuales de despliegue y especificaciones OpenAPI de los servicios REST implementados.",
-  },
-  {
-    id: "ob-03",
-    order: 3,
-    literal:
-      "Realizar pruebas unitarias, de integración y validación de calidad de código previo al paso a producción de cada entrega funcional.",
-  },
-  {
-    id: "ob-04",
-    order: 4,
-    literal:
-      "Brindar soporte técnico de segundo nivel y atención oportuna a incidentes reportados sobre las plataformas académicas del Centro de Servicios y Gestión Empresarial.",
-  },
-  {
-    id: "ob-05",
-    order: 5,
-    literal:
-      "Participar en las reuniones semanales de seguimiento técnico, comités de arquitectura y sesiones de planeación con la supervisión del contrato.",
-  },
-  {
-    id: "ob-06",
-    order: 6,
-    literal:
-      "Realizar jornadas de capacitación presencial en centros regionales asignados cuando sean programadas por la coordinación académica.",
-  },
-  {
-    id: "ob-07",
-    order: 7,
-    literal:
-      "Aplicar los lineamientos de seguridad de la información, protección de datos personales (Ley 1581 de 2012) y buenas prácticas OWASP en los desarrollos entregados.",
-  },
-];
-
-const DEFAULT_PAYMENT_TERMS =
-  "Se fija como valor total la suma de CINCUENTA Y UN MILLONES SETECIENTOS MIL PESOS ($51.700.000). Esta suma será pagada por el SENA al contratista en mensualidades vencidas previa presentación del informe mensual de ejecución contractual.";
-
-const DEFAULT_CONTRACT_TERM = "hasta el 30 de diciembre de 2026.";
-
-const DEFAULT_CONTRACT_OBJECT =
-  "Prestar servicios personales para apoyar técnicamente la ejecución de las actividades de los laboratorios en el centro de formación.";
-
 export default function Estacion01PerfilPage() {
   const { profile, upsertProfile, isLoading } = useWizard();
 
@@ -94,42 +41,41 @@ function Estacion01PerfilForm({
   ) => Promise<UserProfile>;
 }) {
   const [fullName, setFullName] = React.useState(
-    () => profile?.fullName ?? "Julián Londoño Restrepo"
+    () => profile?.fullName ?? ""
   );
   const [documentId, setDocumentId] = React.useState(
-    () => profile?.documentId ?? "1.037.654.210"
+    () => profile?.documentId ?? ""
   );
   const [documentIssuePlace, setDocumentIssuePlace] = React.useState(
-    () => profile?.documentIssuePlace || "Andes (Antioquia)"
+    () => profile?.documentIssuePlace ?? ""
   );
-  const [city, setCity] = React.useState(() => profile?.city || "Medellín");
+  const [city, setCity] = React.useState(() => profile?.city ?? "");
   const [contractNumber, setContractNumber] = React.useState(
-    () => profile?.contractNumber ?? "CO1.PCCNTR.9176625"
+    () => profile?.contractNumber ?? ""
   );
   const [contractYear, setContractYear] = React.useState<number>(
-    () => profile?.contractYear || 2026
+    () => profile?.contractYear || new Date().getFullYear()
   );
   const [trainingCenter, setTrainingCenter] = React.useState(
-    () => profile?.trainingCenter ?? "Centro de Servicios y Gestión Empresarial"
+    () => profile?.trainingCenter ?? ""
   );
   const [supervisorName, setSupervisorName] = React.useState(
-    () => profile?.supervisorName ?? "Ing. Carlos Alberto Mejía Ospina"
+    () => profile?.supervisorName ?? ""
   );
   const [supervisorRole, setSupervisorRole] = React.useState(
-    () =>
-      profile?.supervisorRole || "Profesional G10 – Dinamizador Tecnoparque"
+    () => profile?.supervisorRole ?? ""
   );
   const [paymentTermsText, setPaymentTermsText] = React.useState(
-    () => profile?.paymentTermsText || DEFAULT_PAYMENT_TERMS
+    () => profile?.paymentTermsText ?? ""
   );
   const [contractTermText, setContractTermText] = React.useState(
-    () => profile?.contractTermText || DEFAULT_CONTRACT_TERM
+    () => profile?.contractTermText ?? ""
   );
   const [contractObject, setContractObject] = React.useState(
-    () => profile?.contractObject || DEFAULT_CONTRACT_OBJECT
+    () => profile?.contractObject ?? ""
   );
   const [obligations, setObligations] = React.useState<Obligation[]>(() =>
-    profile ? [...profile.obligations] : DEMO_OBLIGATIONS
+    profile ? [...profile.obligations] : []
   );
   const [obligationsLocked, setObligationsLocked] = React.useState(() =>
     Boolean(profile?.obligationsLocked)
@@ -137,10 +83,8 @@ function Estacion01PerfilForm({
   const [referenceActions, setReferenceActions] = React.useState<
     Record<number, string> | undefined
   >(() => profile?.referenceActions);
-  const [sourceFileName, setSourceFileName] = React.useState<string | null>(() =>
-    profile
-      ? profile.sourceFileName ?? null
-      : "Informe_Octubre_2026_GCCON-F-087.docx"
+  const [sourceFileName, setSourceFileName] = React.useState<string | null>(
+    () => profile?.sourceFileName ?? null
   );
   const [signatureBlob, setSignatureBlob] = React.useState<Blob | null>(
     () => profile?.signatureBlob ?? null
@@ -148,6 +92,20 @@ function Estacion01PerfilForm({
   const signaturePreviewUrl = useBlobUrl(signatureBlob);
   const [isParsing, setIsParsing] = React.useState(false);
   const [savedFeedback, setSavedFeedback] = React.useState<string | null>(null);
+
+  const hasUserEditedRef = React.useRef(false);
+  const profileMetaRef = React.useRef(profile);
+
+  React.useEffect(() => {
+    profileMetaRef.current = profile;
+  }, [profile]);
+
+  const markEdited = <T,>(setter: React.Dispatch<React.SetStateAction<T>>) => {
+    return (value: T) => {
+      hasUserEditedRef.current = true;
+      setter(value);
+    };
+  };
 
   const persistProfile = React.useCallback(
     async (overrides?: {
@@ -169,6 +127,7 @@ function Estacion01PerfilForm({
       sourceFileName?: string | null;
       signatureBlob?: Blob | null;
     }) => {
+      const currentMeta = profileMetaRef.current;
       const nextFullName = overrides?.fullName ?? fullName;
       const nextDocId = overrides?.documentId ?? documentId;
       const nextIssuePlace =
@@ -192,34 +151,39 @@ function Estacion01PerfilForm({
         overrides?.sourceFileName !== undefined
           ? overrides.sourceFileName
           : sourceFileName;
-      const nextSig =
-        overrides?.signatureBlob !== undefined
-          ? overrides.signatureBlob
-          : signatureBlob;
+      const signatureChanged = overrides?.signatureBlob !== undefined;
+      const nextSig = signatureChanged
+        ? overrides.signatureBlob ?? null
+        : signatureBlob;
+
+      const nextSignatureUpdatedAt = signatureChanged
+        ? nextSig
+          ? new Date().toISOString()
+          : null
+        : currentMeta?.signatureUpdatedAt ??
+          (nextSig ? new Date().toISOString() : null);
 
       await upsertProfile({
-        fullName: nextFullName.trim() || "Contratista SENA",
-        documentId: nextDocId.trim() || "0000000000",
-        documentIssuePlace: nextIssuePlace.trim() || "Medellín (Antioquia)",
-        city: nextCity.trim() || "Medellín",
-        contractNumber: nextContract.trim() || "CO1.PCCNTR.0000000",
+        fullName: nextFullName.trim(),
+        documentId: nextDocId.trim(),
+        documentIssuePlace: nextIssuePlace.trim(),
+        city: nextCity.trim(),
+        contractNumber: nextContract.trim(),
         contractYear: nextContractYear || new Date().getFullYear(),
-        contractObject: nextObject.trim() || DEFAULT_CONTRACT_OBJECT,
-        paymentTermsText: nextPaymentTerms.trim() || DEFAULT_PAYMENT_TERMS,
-        contractTermText: nextTerm.trim() || DEFAULT_CONTRACT_TERM,
-        regional: profile?.regional || "Regional Antioquia",
-        trainingCenter: nextCenter.trim() || "Centro de Formación SENA",
-        supervisorName: nextSupervisor.trim() || "Supervisor Designado",
-        supervisorRole:
-          nextSupRole.trim() || "Supervisor de Contrato SENA",
-        obligations:
-          nextObligations.length > 0 ? nextObligations : DEMO_OBLIGATIONS,
+        contractObject: nextObject.trim(),
+        paymentTermsText: nextPaymentTerms.trim(),
+        contractTermText: nextTerm.trim(),
+        regional: currentMeta?.regional ?? "",
+        trainingCenter: nextCenter.trim(),
+        supervisorName: nextSupervisor.trim(),
+        supervisorRole: nextSupRole.trim(),
+        obligations: nextObligations,
         obligationsLocked: nextLocked,
         referenceActions: nextRefActions,
-        geminiApiKey: profile?.geminiApiKey,
+        geminiApiKey: currentMeta?.geminiApiKey,
         sourceFileName: nextSource,
         signatureBlob: nextSig,
-        signatureUpdatedAt: nextSig ? new Date().toISOString() : null,
+        signatureUpdatedAt: nextSignatureUpdatedAt,
       });
     },
     [
@@ -240,15 +204,15 @@ function Estacion01PerfilForm({
       referenceActions,
       sourceFileName,
       signatureBlob,
-      profile,
       upsertProfile,
     ]
   );
 
   React.useEffect(() => {
+    if (!hasUserEditedRef.current) return;
     const timer = setTimeout(() => {
       void persistProfile();
-    }, 250);
+    }, 300);
     return () => clearTimeout(timer);
   }, [
     fullName,
@@ -306,12 +270,11 @@ function Estacion01PerfilForm({
       const nextTerm = parsed.contractTermText || contractTermText;
       const nextObject = parsed.contractObject || contractObject;
       const extractedObs = parsed.obligations?.length ? parsed.obligations : null;
-      const nextObs =
-        extractedObs ??
-        (obligations.length > 0 ? obligations : DEMO_OBLIGATIONS);
+      const nextObs = extractedObs ?? obligations;
       const nextLocked = Boolean(extractedObs);
       const nextRefActions = parsed.referenceActions ?? referenceActions;
 
+      hasUserEditedRef.current = false;
       setFullName(nextName);
       setDocumentId(nextDoc);
       setDocumentIssuePlace(nextIssuePlace);
@@ -348,7 +311,7 @@ function Estacion01PerfilForm({
         sourceFileName: file.name,
       });
       setSavedFeedback(
-        `${nextObs.length} obligaciones bloqueadas como inmutables y datos del oficio sincronizados.`
+        `${nextObs.length} obligaciones extraídas y datos del oficio sincronizados.`
       );
     } finally {
       setIsParsing(false);
@@ -356,29 +319,33 @@ function Estacion01PerfilForm({
   };
 
   const handleSaveSignatureBlob = async (blob: Blob) => {
+    hasUserEditedRef.current = false;
     setSignatureBlob(blob);
     await persistProfile({ signatureBlob: blob });
     setSavedFeedback("Firma guardada en Perfil Local.");
   };
 
   const handleClearSignature = () => {
+    hasUserEditedRef.current = false;
     setSignatureBlob(null);
     void persistProfile({ signatureBlob: null });
     setSavedFeedback(null);
   };
 
   const handleSyncProfile = async () => {
+    hasUserEditedRef.current = false;
     await persistProfile();
     setSavedFeedback("Perfil sincronizado en IndexedDB.");
   };
 
-  const shortSupervisor = supervisorName
+  const shortSupervisor = supervisorName.trim()
     ? supervisorName
+        .trim()
         .replace(/^(Ing\.|Dr\.|Dra\.)\s*/i, "")
-        .split(" ")
+        .split(/\s+/)
         .slice(0, 2)
         .join(" ")
-    : "Carlos Alberto";
+    : "";
 
   return (
     <div>
@@ -422,17 +389,17 @@ function Estacion01PerfilForm({
           contractTermText={contractTermText}
           contractObject={contractObject}
           savedFeedback={savedFeedback}
-          onFullNameChange={setFullName}
-          onDocumentIdChange={setDocumentId}
-          onDocumentIssuePlaceChange={setDocumentIssuePlace}
-          onCityChange={setCity}
-          onContractNumberChange={setContractNumber}
-          onTrainingCenterChange={setTrainingCenter}
-          onSupervisorNameChange={setSupervisorName}
-          onSupervisorRoleChange={setSupervisorRole}
-          onPaymentTermsTextChange={setPaymentTermsText}
-          onContractTermTextChange={setContractTermText}
-          onContractObjectChange={setContractObject}
+          onFullNameChange={markEdited(setFullName)}
+          onDocumentIdChange={markEdited(setDocumentId)}
+          onDocumentIssuePlaceChange={markEdited(setDocumentIssuePlace)}
+          onCityChange={markEdited(setCity)}
+          onContractNumberChange={markEdited(setContractNumber)}
+          onTrainingCenterChange={markEdited(setTrainingCenter)}
+          onSupervisorNameChange={markEdited(setSupervisorName)}
+          onSupervisorRoleChange={markEdited(setSupervisorRole)}
+          onPaymentTermsTextChange={markEdited(setPaymentTermsText)}
+          onContractTermTextChange={markEdited(setContractTermText)}
+          onContractObjectChange={markEdited(setContractObject)}
         />
 
         <LiveSignatureCard

@@ -17,7 +17,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
-import type { TravelRow } from "@/types";
+import type { MonthlyReport, TravelRow } from "@/types";
 
 const MONTHS = [
   "Enero",
@@ -47,34 +47,92 @@ function computeMonthBounds(year: number, month: number) {
 export default function Estacion02PeriodoPage() {
   const { activeReport, updateActiveReport, goToStep, isLoading } = useWizard();
 
-  const [month, setMonth] = React.useState(11);
-  const [year, setYear] = React.useState(2026);
-  const [periodStart, setPeriodStart] = React.useState("2026-11-01");
-  const [periodEnd, setPeriodEnd] = React.useState("2026-11-30");
-  const [socialSecurityNumber, setSocialSecurityNumber] =
-    React.useState("PS-98451203");
-  const [monthlyValue, setMonthlyValue] = React.useState("$ 6.800.000 COP");
-  const [hasTravels, setHasTravels] = React.useState(false);
-  const [travels, setTravels] = React.useState<TravelRow[]>([]);
+  if (isLoading || !activeReport) {
+    return (
+      <div className="py-16 text-center text-sm text-slate-500">
+        Cargando parámetros del periodo...
+      </div>
+    );
+  }
+
+  return (
+    <Estacion02PeriodoForm
+      key={activeReport.id}
+      activeReport={activeReport}
+      updateActiveReport={updateActiveReport}
+      goToStep={goToStep}
+    />
+  );
+}
+
+function Estacion02PeriodoForm({
+  activeReport,
+  updateActiveReport,
+  goToStep,
+}: {
+  activeReport: MonthlyReport;
+  updateActiveReport: (
+    updater:
+      | Partial<MonthlyReport>
+      | ((prev: MonthlyReport) => MonthlyReport)
+  ) => Promise<MonthlyReport>;
+  goToStep: (step: 1 | 2 | 3 | 4) => void;
+}) {
+  const [month, setMonth] = React.useState(() => activeReport.month);
+  const [year] = React.useState(() => activeReport.year);
+  const [periodStart, setPeriodStart] = React.useState(
+    () => activeReport.periodStart
+  );
+  const [periodEnd, setPeriodEnd] = React.useState(
+    () => activeReport.periodEnd
+  );
+  const [socialSecurityNumber, setSocialSecurityNumber] = React.useState(
+    () => activeReport.socialSecurityNumber ?? ""
+  );
+  const [monthlyValue, setMonthlyValue] = React.useState(
+    () => activeReport.monthlyValue ?? ""
+  );
+  const [hasTravels, setHasTravels] = React.useState(
+    () => activeReport.hasTravels
+  );
+  const [travels, setTravels] = React.useState<TravelRow[]>(
+    () => activeReport.travels
+  );
   const [validationError, setValidationError] = React.useState<string | null>(
     null
   );
-  const hydratedRef = React.useRef(false);
+
+  const hasEditedRef = React.useRef(false);
 
   React.useEffect(() => {
-    if (isLoading || !activeReport || hydratedRef.current) return;
-    hydratedRef.current = true;
-    setMonth(activeReport.month);
-    setYear(activeReport.year);
-    setPeriodStart(activeReport.periodStart);
-    setPeriodEnd(activeReport.periodEnd);
-    setSocialSecurityNumber(activeReport.socialSecurityNumber || "PS-98451203");
-    setMonthlyValue(activeReport.monthlyValue || "$ 6.800.000 COP");
-    setHasTravels(activeReport.hasTravels);
-    setTravels(activeReport.travels);
-  }, [isLoading, activeReport]);
+    if (!hasEditedRef.current) return;
+    const timer = setTimeout(() => {
+      void updateActiveReport({
+        month,
+        year,
+        periodStart,
+        periodEnd,
+        socialSecurityNumber: socialSecurityNumber.trim(),
+        monthlyValue: monthlyValue.trim(),
+        hasTravels,
+        travels: hasTravels ? travels : [],
+      });
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [
+    month,
+    year,
+    periodStart,
+    periodEnd,
+    socialSecurityNumber,
+    monthlyValue,
+    hasTravels,
+    travels,
+    updateActiveReport,
+  ]);
 
   const handleMonthChange = (nextMonth: number) => {
+    hasEditedRef.current = true;
     setMonth(nextMonth);
     setValidationError(null);
     const bounds = computeMonthBounds(year, nextMonth);
@@ -83,6 +141,7 @@ export default function Estacion02PeriodoPage() {
   };
 
   const handleAddTravel = () => {
+    hasEditedRef.current = true;
     setValidationError(null);
     setTravels((prev) => [
       ...prev,
@@ -105,6 +164,7 @@ export default function Estacion02PeriodoPage() {
     field: keyof TravelRow,
     value: string
   ) => {
+    hasEditedRef.current = true;
     setValidationError(null);
     setTravels((prev) =>
       prev.map((row) => (row.id === id ? { ...row, [field]: value } : row))
@@ -112,25 +172,26 @@ export default function Estacion02PeriodoPage() {
   };
 
   const handleRemoveTravel = (id: string) => {
+    hasEditedRef.current = true;
     setValidationError(null);
     setTravels((prev) => prev.filter((r) => r.id !== id));
   };
 
   const handleContinue = async () => {
     const check = periodFormSchema.safeParse({
-      reportNumber: activeReport?.reportNumber ?? 1,
+      reportNumber: activeReport.reportNumber ?? 1,
       month,
       year,
       periodStart,
       periodEnd,
       socialSecurityNumber: socialSecurityNumber.trim(),
       socialSecurityOperator:
-        activeReport?.socialSecurityOperator || "Pago Simple",
-      socialSecurityPaymentDate: activeReport?.socialSecurityPaymentDate || "",
+        activeReport.socialSecurityOperator || "Pago Simple",
+      socialSecurityPaymentDate: activeReport.socialSecurityPaymentDate || "",
       monthlyValue: monthlyValue.trim(),
-      epsName: activeReport?.epsName || "",
-      pensionFundName: activeReport?.pensionFundName || "",
-      arlName: activeReport?.arlName || "",
+      epsName: activeReport.epsName || "",
+      pensionFundName: activeReport.pensionFundName || "",
+      arlName: activeReport.arlName || "",
       hasTravels,
       travels: hasTravels ? travels : [],
     });
@@ -144,6 +205,7 @@ export default function Estacion02PeriodoPage() {
     }
 
     setValidationError(null);
+    hasEditedRef.current = false;
     await updateActiveReport({
       month,
       year,
@@ -209,7 +271,11 @@ export default function Estacion02PeriodoPage() {
               id="st2-start"
               type="date"
               value={periodStart}
-              onChange={(e) => setPeriodStart(e.target.value)}
+              onChange={(e) => {
+                hasEditedRef.current = true;
+                setValidationError(null);
+                setPeriodStart(e.target.value);
+              }}
               className="mt-2 h-11 rounded-xl border-slate-200 bg-white font-mono text-base text-slate-900"
             />
           </div>
@@ -225,7 +291,11 @@ export default function Estacion02PeriodoPage() {
               id="st2-end"
               type="date"
               value={periodEnd}
-              onChange={(e) => setPeriodEnd(e.target.value)}
+              onChange={(e) => {
+                hasEditedRef.current = true;
+                setValidationError(null);
+                setPeriodEnd(e.target.value);
+              }}
               className="mt-2 h-11 rounded-xl border-slate-200 bg-white font-mono text-base text-slate-900"
             />
           </div>
@@ -245,8 +315,12 @@ export default function Estacion02PeriodoPage() {
               <Input
                 id="st2-pila"
                 value={socialSecurityNumber}
-                onChange={(e) => setSocialSecurityNumber(e.target.value)}
-                placeholder="PS-98451203"
+                onChange={(e) => {
+                  hasEditedRef.current = true;
+                  setValidationError(null);
+                  setSocialSecurityNumber(e.target.value);
+                }}
+                placeholder="Ej. PS-98451203"
                 className="h-11 rounded-xl border-slate-200 bg-white pl-11 font-mono text-base font-medium text-slate-900"
               />
             </div>
@@ -264,8 +338,12 @@ export default function Estacion02PeriodoPage() {
               <Input
                 id="st2-value"
                 value={monthlyValue}
-                onChange={(e) => setMonthlyValue(e.target.value)}
-                placeholder="$ 6.800.000 COP"
+                onChange={(e) => {
+                  hasEditedRef.current = true;
+                  setValidationError(null);
+                  setMonthlyValue(e.target.value);
+                }}
+                placeholder="Ej. $ 6.800.000 COP"
                 className="h-11 rounded-xl border-slate-200 bg-white pl-11 font-mono text-base font-semibold text-slate-900"
               />
             </div>
@@ -299,6 +377,7 @@ export default function Estacion02PeriodoPage() {
               <Switch
                 checked={hasTravels}
                 onCheckedChange={(checked) => {
+                  hasEditedRef.current = true;
                   setHasTravels(checked);
                   if (checked && travels.length === 0) {
                     handleAddTravel();
@@ -382,6 +461,7 @@ export default function Estacion02PeriodoPage() {
             </div>
           )}
         </div>
+
         {validationError && (
           <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />

@@ -150,8 +150,8 @@ export function LiveSignatureCard({
 
           <div className="pointer-events-none w-72 border-b border-slate-200" />
           <p className="pointer-events-none mt-1.5 font-mono text-[10px] text-slate-400">
-            {fullName || "Julián Londoño Restrepo"} • C.C.{" "}
-            {documentId || "1.037.654.210"}
+            {fullName.trim() || "Nombre del contratista"} • C.C.{" "}
+            {documentId.trim() || "Sin documento"}
           </p>
         </div>
       </div>

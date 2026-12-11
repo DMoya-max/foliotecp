@@ -49,15 +49,36 @@ export default function HomePage() {
   const [aiModalOpen, setAiModalOpen] = React.useState(false);
   const [isCloning, setIsCloning] = React.useState(false);
 
-  const displayName = profile?.fullName
-    ? profile.fullName.split(" ").slice(0, 2).join(" ")
-    : "Contratista SENA";
+  const hasSavedProfile = Boolean(
+    profile &&
+      (profile.fullName.trim() ||
+        profile.documentId.trim() ||
+        profile.contractNumber.trim() ||
+        profile.supervisorName.trim() ||
+        profile.obligations.length > 0 ||
+        profile.signatureBlob)
+  );
 
-  const displayContract = profile?.contractNumber
-    ? `Contrato ${profile.contractNumber}`
-    : "Contrato CO1.PCCNTR.0000000";
+  const displayName = profile?.fullName?.trim()
+    ? profile.fullName.trim().split(/\s+/).slice(0, 2).join(" ")
+    : "Sin perfil";
+
+  const displayContract = profile?.contractNumber?.trim()
+    ? `Contrato ${profile.contractNumber.trim()}`
+    : "Sin contrato";
 
   const latestReport = reports[0] ?? null;
+  const hasSavedReportContent = Boolean(
+    latestReport &&
+      (latestReport.socialSecurityNumber.trim() ||
+        (latestReport.monthlyValue ?? "").trim() ||
+        latestReport.travels.length > 0 ||
+        Object.values(latestReport.responses).some(
+          (r) => r.actionsText.trim().length > 0 || r.evidences.length > 0
+        ) ||
+        latestReport.status === "exported")
+  );
+
   const latestLabel = latestReport
     ? `Informe #${latestReport.reportNumber} · ${
         MONTH_NAMES[(latestReport.month - 1) % 12] ?? "Mes"
@@ -72,7 +93,7 @@ export default function HomePage() {
     if (typeof window !== "undefined") {
       window.sessionStorage.setItem(ACTIVE_REPORT_STORAGE_KEY, latestReport.id);
     }
-    router.push(profile ? "/app/paso-3" : "/app/paso-1");
+    router.push(hasSavedProfile ? "/app/paso-3" : "/app/paso-1");
   };
 
   const handleCloneLatest = async () => {
@@ -105,18 +126,15 @@ export default function HomePage() {
               100% Local en tu Navegador · Cumplimiento Ley 1581 de 2012
             </div>
 
-            <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 sm:text-5xl sm:leading-tight">
-              Genera tu informe{" "}
-              <span className="text-[#39A900]">GCCON-F-087 V3</span> sin pelear
-              con tablas en Word.
+            <h1 className="text-3xl font-extrabold tracking-tight text-emerald-600 sm:text-5xl sm:leading-tight">
+              Genera tu informe contractual sin pelear con tablas en Word
             </h1>
 
             <p className="max-w-2xl text-base leading-relaxed text-slate-600 sm:text-lg">
-              Desacopla la captura mensual de actividades y evidencias del
-              ensamblaje documental. Tus obligaciones contractuales permanecen
-              inmutables, tus firmas y fotos se guardan solo en IndexedDB y el
-              documento final sale listo en <strong>.docx</strong> y{" "}
-              <strong>.pdf</strong>.
+              Diligencia tus obligaciones por tarjetas, redacta acciones con
+              ayuda de IA, adjunta evidencias visuales y exporta el formato
+              oficial del SENA listo para entregar sin desconfigurar márgenes ni
+              tablas.
             </p>
 
             <div className="flex flex-wrap items-center gap-3 pt-2">
@@ -124,7 +142,9 @@ export default function HomePage() {
                 href="/app/paso-1"
                 className="inline-flex items-center gap-2 rounded-xl bg-[#39A900] px-6 py-3.5 text-sm font-semibold text-white shadow-[0_6px_20px_rgba(57,169,0,0.3)] transition hover:bg-[#2E8700]"
               >
-                {profile ? "Ir al Perfil Contractual" : "Iniciar Informe Mensual"}
+                {hasSavedProfile
+                  ? "Ir al Perfil Contractual"
+                  : "Iniciar Informe Mensual"}
                 <ArrowRight className="h-4 w-4" />
               </Link>
               <Link
@@ -136,8 +156,8 @@ export default function HomePage() {
               </Link>
             </div>
 
-            {/* Acceso rápido automático si ya existe perfil o historial local en IndexedDB */}
-            {!isLoading && (profile || latestReport) && (
+            {/* Acceso rápido automático solo si el usuario ya guardó datos reales en IndexedDB */}
+            {!isLoading && (hasSavedProfile || hasSavedReportContent) && (
               <div className="rounded-2xl border border-emerald-200/80 bg-white/85 p-4 shadow-xs backdrop-blur-md">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
@@ -145,7 +165,9 @@ export default function HomePage() {
                       Sesión local detectada en IndexedDB (sin registro)
                     </p>
                     <p className="mt-0.5 text-xs text-slate-600">
-                      {profile ? `${profile.fullName} · ` : ""}
+                      {profile?.fullName?.trim()
+                        ? `${profile.fullName.trim()} · `
+                        : ""}
                       {latestLabel || "Perfil listo para iniciar nuevo periodo"}
                     </p>
                   </div>
@@ -158,7 +180,7 @@ export default function HomePage() {
                       <Play className="h-3.5 w-3.5" />
                       Continuar último periodo
                     </button>
-                    {latestReport && (
+                    {latestReport && hasSavedReportContent && (
                       <button
                         type="button"
                         disabled={isCloning}
@@ -190,8 +212,9 @@ export default function HomePage() {
                       Obligaciones Inmutables
                     </p>
                     <p className="mt-0.5 text-xs leading-relaxed text-slate-600">
-                      El texto contractual cargado en tu perfil es de solo
-                      lectura. Ninguna función ni IA puede alterarlo.
+                      El texto contractual cargado en tu perfil se protege para
+                      evitar alteraciones accidentales y puedes editarlo cuando
+                      lo necesites.
                     </p>
                   </div>
                 </li>

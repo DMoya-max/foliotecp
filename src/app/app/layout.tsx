@@ -17,13 +17,13 @@ function SpatialAppShell({ children }: { children: React.ReactNode }) {
   } = useWizard();
   const signatureUrl = useBlobUrl(profile?.signatureBlob);
 
-  const displayName = profile?.fullName
-    ? profile.fullName.split(" ").slice(0, 2).join(" ")
-    : "Contratista SENA";
+  const displayName = profile?.fullName?.trim()
+    ? profile.fullName.trim().split(/\s+/).slice(0, 2).join(" ")
+    : "Sin perfil";
 
-  const displayContract = profile?.contractNumber
-    ? `Contrato ${profile.contractNumber}`
-    : "Contrato CO1.PCCNTR.0000000";
+  const displayContract = profile?.contractNumber?.trim()
+    ? `Contrato ${profile.contractNumber.trim()}`
+    : "Sin contrato";
 
   return (
     <>
