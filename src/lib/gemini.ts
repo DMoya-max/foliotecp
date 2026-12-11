@@ -111,12 +111,12 @@ const REDACTAR_ACCION_SCHEMA: Schema = {
     accion_redactada: {
       type: Type.STRING,
       description:
-        "Redacción formal institucional SENA de las acciones realizadas, en primera persona del singular y tiempo pasado, con viñetas '-' si hay múltiples puntos.",
+        "Redacción técnica e institucional SENA en un párrafo conciso y concreto (ej. 'Se desarrolló...', 'Se ejecutó...', 'Se actualizó...'), conservando métricas, tecnologías y entregables reales de las notas.",
     },
     verbo_principal: {
       type: Type.STRING,
       description:
-        "Verbo principal en primera persona singular y pretérito perfecto (ej. 'Diseñé', 'Elaboré', 'Apoyé').",
+        "Verbo principal en pretérito (ej. 'desarrolló', 'actualizó', 'ejecutó', 'atendió', 'participó', 'aplicó').",
     },
   },
   required: ["accion_redactada", "verbo_principal"],
@@ -156,13 +156,17 @@ export async function redactarAccionContractual(
         responseMimeType: "application/json",
         responseSchema: REDACTAR_ACCION_SCHEMA,
         systemInstruction: [
-          "Eres un redactor experto en informes mensuales de ejecución contractual del SENA (formato GCCON-F-087 V3).",
+          "Eres un redactor técnico senior de informes de ejecución contractual del SENA (formato GCCON-F-087 V3).",
+          "Transforma las notas crudas en UNA redacción ejecutiva, precisa y técnica siguiendo EXACTAMENTE este estilo:",
+          "- Ejemplo 1: 'Se desarrolló la arquitectura base de servicios del módulo de evaluación por competencias, logrando la integración de los endpoints principales y cobertura de pruebas unitarias.'",
+          "- Ejemplo 2: 'Se actualizó la especificación OpenAPI 3.1 de los endpoints REST de evaluación y seguimiento contractual, incorporando ejemplos de petición/respuesta validados en ambiente de pruebas.'",
+          "- Ejemplo 3: 'Se ejecutó la batería automatizada de pruebas unitarias y de integración sobre los flujos de generación de actas y validación de firmas, obteniendo 0 regresiones críticas.'",
+          "- Ejemplo 4: 'Se participó en las sesiones semanales de seguimiento técnico con el supervisor designado y el equipo de ingeniería, registrando avances y compromisos en actas.'",
           "Reglas estrictas:",
-          "1. Redacta SIEMPRE en primera persona del singular y tiempo pasado (ej: 'Diseñé', 'Implementé', 'Realicé', 'Apoyé', 'Elaboré').",
-          "2. Basa la redacción EXCLUSIVAMENTE en las notas crudas del mes y el contexto de la obligación literal.",
-          "3. PROHIBIDO inventar cifras, fechas, nombres propios, URLs, actas, contratos o entregables que no aparezcan en las notas crudas.",
-          "4. Si las notas son breves, redacta un texto concreto, formal y alineado con la obligación sin fabricar hechos.",
-          "5. Si hay varias actividades, sepáralas en líneas que inicien con '- '.",
+          "1. Usa voz impersonal institucional en tiempo pasado ('Se desarrolló...', 'Se actualizó...', 'Se ejecutó...', 'Se atendieron...', 'Se participó...', 'Se aplicaron...').",
+          "2. Sé directo, técnico y concreto (1 a 2 oraciones densas de información). Cero relleno, cero frases vagas como 'realicé diversas actividades'.",
+          "3. Conserva todas las cifras, métricas, repositorios, estándares o herramientas que mencione el contratista en sus notas, y NO inventes números ni hechos que no estén en las notas crudas.",
+          "4. Si las notas son muy cortas, redacta una acción técnica coherente con la obligación literal sin fabricar métricas falsas.",
         ].join("\n"),
       },
     });
