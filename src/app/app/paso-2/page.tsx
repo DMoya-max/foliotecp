@@ -8,8 +8,10 @@ import {
   ArrowRight,
   Plus,
   Trash2,
+  AlertCircle,
 } from "lucide-react";
 import { useWizard } from "@/hooks/use-wizard";
+import { periodFormSchema } from "@/lib/validators/informeSchema";
 import { StationEyebrow } from "@/components/atoms";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -54,6 +56,9 @@ export default function Estacion02PeriodoPage() {
   const [monthlyValue, setMonthlyValue] = React.useState("$ 6.800.000 COP");
   const [hasTravels, setHasTravels] = React.useState(false);
   const [travels, setTravels] = React.useState<TravelRow[]>([]);
+  const [validationError, setValidationError] = React.useState<string | null>(
+    null
+  );
   const hydratedRef = React.useRef(false);
 
   React.useEffect(() => {
@@ -71,12 +76,14 @@ export default function Estacion02PeriodoPage() {
 
   const handleMonthChange = (nextMonth: number) => {
     setMonth(nextMonth);
+    setValidationError(null);
     const bounds = computeMonthBounds(year, nextMonth);
     setPeriodStart(bounds.periodStart);
     setPeriodEnd(bounds.periodEnd);
   };
 
   const handleAddTravel = () => {
+    setValidationError(null);
     setTravels((prev) => [
       ...prev,
       {
@@ -98,16 +105,45 @@ export default function Estacion02PeriodoPage() {
     field: keyof TravelRow,
     value: string
   ) => {
+    setValidationError(null);
     setTravels((prev) =>
       prev.map((row) => (row.id === id ? { ...row, [field]: value } : row))
     );
   };
 
   const handleRemoveTravel = (id: string) => {
+    setValidationError(null);
     setTravels((prev) => prev.filter((r) => r.id !== id));
   };
 
   const handleContinue = async () => {
+    const check = periodFormSchema.safeParse({
+      reportNumber: activeReport?.reportNumber ?? 1,
+      month,
+      year,
+      periodStart,
+      periodEnd,
+      socialSecurityNumber: socialSecurityNumber.trim(),
+      socialSecurityOperator:
+        activeReport?.socialSecurityOperator || "Pago Simple",
+      socialSecurityPaymentDate: activeReport?.socialSecurityPaymentDate || "",
+      monthlyValue: monthlyValue.trim(),
+      epsName: activeReport?.epsName || "",
+      pensionFundName: activeReport?.pensionFundName || "",
+      arlName: activeReport?.arlName || "",
+      hasTravels,
+      travels: hasTravels ? travels : [],
+    });
+
+    if (!check.success) {
+      setValidationError(
+        check.error.issues[0]?.message ||
+          "Verifica los campos del periodo antes de continuar."
+      );
+      return;
+    }
+
+    setValidationError(null);
     await updateActiveReport({
       month,
       year,
@@ -286,7 +322,7 @@ export default function Estacion02PeriodoPage() {
                     onChange={(e) =>
                       handleUpdateTravel(tr.id, "orderNumber", e.target.value)
                     }
-                    className="h-10 text-sm sm:col-span-3"
+                    className="h-10 text-sm sm:col-span-2"
                   />
                   <Input
                     placeholder="Destino"
@@ -294,13 +330,23 @@ export default function Estacion02PeriodoPage() {
                     onChange={(e) =>
                       handleUpdateTravel(tr.id, "destination", e.target.value)
                     }
-                    className="h-10 text-sm sm:col-span-3"
+                    className="h-10 text-sm sm:col-span-2"
                   />
                   <Input
                     type="date"
+                    aria-label="Fecha inicial del desplazamiento"
                     value={tr.startDate}
                     onChange={(e) =>
                       handleUpdateTravel(tr.id, "startDate", e.target.value)
+                    }
+                    className="h-10 text-sm sm:col-span-2"
+                  />
+                  <Input
+                    type="date"
+                    aria-label="Fecha final del desplazamiento"
+                    value={tr.endDate}
+                    onChange={(e) =>
+                      handleUpdateTravel(tr.id, "endDate", e.target.value)
                     }
                     className="h-10 text-sm sm:col-span-2"
                   />
@@ -336,6 +382,12 @@ export default function Estacion02PeriodoPage() {
             </div>
           )}
         </div>
+        {validationError && (
+          <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+            <span>{validationError}</span>
+          </div>
+        )}
       </section>
 
       {/* Acción Inferior */}

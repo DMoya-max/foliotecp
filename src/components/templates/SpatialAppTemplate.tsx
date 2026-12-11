@@ -14,6 +14,8 @@ export interface SpatialAppTemplateProps {
   signatureUrl: string | null;
   currentStep?: WizardStep | null;
   centerContent?: boolean;
+  hasGeminiKey?: boolean;
+  onOpenAiConfig?: () => void;
   children: React.ReactNode;
 }
 
@@ -24,6 +26,8 @@ export function SpatialAppTemplate({
   signatureUrl,
   currentStep = null,
   centerContent = false,
+  hasGeminiKey = false,
+  onOpenAiConfig,
   children,
 }: SpatialAppTemplateProps) {
   return (
@@ -55,11 +59,13 @@ export function SpatialAppTemplate({
         contractorName={contractorName}
         contractLabel={contractLabel}
         signatureUrl={signatureUrl}
+        hasGeminiKey={hasGeminiKey}
+        onOpenAiConfig={onOpenAiConfig}
       />
 
       {/* Contenedor Principal Central (w-[86%] max-w-[1460px]) */}
       <div
-        className={`mx-auto flex w-[86%] max-w-[1460px] flex-1 flex-col pt-24 pb-28 ${
+        className={`mx-auto flex w-[86%] max-w-[1460px] flex-1 flex-col pt-24 pb-28 print:w-full print:max-w-none print:pt-0 print:pb-0 ${
           centerContent ? "justify-center" : ""
         }`}
       >

@@ -4,6 +4,7 @@ import * as React from "react";
 import SignatureCanvas from "react-signature-canvas";
 import { Eraser, Check, PenTool, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useBlobUrl } from "@/hooks/use-blob-url";
 
 interface SignaturePadProps {
   currentSignature: Blob | null;
@@ -69,18 +70,8 @@ export function SignaturePad({
 }: SignaturePadProps) {
   const sigRef = React.useRef<SignatureCanvas | null>(null);
   const [hasStrokes, setHasStrokes] = React.useState(false);
-  const [previewUrl, setPreviewUrl] = React.useState<string | null>(null);
+  const previewUrl = useBlobUrl(currentSignature);
   const [feedback, setFeedback] = React.useState<string | null>(null);
-
-  React.useEffect(() => {
-    if (!currentSignature) {
-      setPreviewUrl(null);
-      return;
-    }
-    const url = URL.createObjectURL(currentSignature);
-    setPreviewUrl(url);
-    return () => URL.revokeObjectURL(url);
-  }, [currentSignature]);
 
   const handleClearCanvas = () => {
     sigRef.current?.clear();

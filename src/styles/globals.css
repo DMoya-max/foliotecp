@@ -104,8 +104,16 @@ body {
     display: none !important;
   }
 
+  html,
   body {
+    height: auto !important;
+    overflow: visible !important;
     background: #FFFFFF !important;
     color: #000000 !important;
+  }
+
+  @page {
+    size: letter;
+    margin: 14mm;
   }
 }

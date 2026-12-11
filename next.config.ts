@@ -24,6 +24,14 @@ const nextConfig: NextConfig = {
   images: {
     unoptimized: true,
   },
+  serverExternalPackages: ["sharp"],
+  outputFileTracingIncludes: {
+    "/api/generar-informe": [
+      "./src/templates/**/*",
+      "./public/templates/**/*",
+      "./public/sena-logo.png",
+    ],
+  },
 };
 
 export default withPWA(nextConfig);

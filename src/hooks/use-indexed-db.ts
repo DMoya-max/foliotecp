@@ -5,11 +5,15 @@ import { useLiveQuery } from "dexie-react-hooks";
 import {
   db,
   PRIMARY_PROFILE_ID,
+  GEMINI_SETTING_ID,
   savePrimaryProfile,
+  updateGeminiApiKey,
   saveReport as dbSaveReport,
+  saveReportDocxBlob as dbSaveReportDocxBlob,
   deleteReport as dbDeleteReport,
   getPreviousMonthReport,
-} from "@/features/storage";
+  buildClonedReportForNextPeriod,
+} from "@/lib/db";
 import type { MonthlyReport, ObligationResponse, UserProfile } from "@/types";
 
 export function buildEmptyReport(
@@ -65,6 +69,8 @@ export function buildEmptyReport(
     hasTravels: overrides?.hasTravels ?? false,
     travels: overrides?.travels ?? [],
     responses: overrides?.responses ?? responses,
+    ultimoDocxBlob: overrides?.ultimoDocxBlob ?? null,
+    lastExportedAt: overrides?.lastExportedAt ?? null,
     status: overrides?.status ?? "draft",
     createdAt: overrides?.createdAt ?? nowIso,
     updatedAt: nowIso,
@@ -84,7 +90,25 @@ export function useIndexedDB() {
     undefined
   );
 
-  const isLoading = profile === undefined || reports === undefined;
+  const geminiSetting = useLiveQuery(
+    async () => {
+      try {
+        return (await db.settings.get(GEMINI_SETTING_ID)) ?? null;
+      } catch {
+        return null;
+      }
+    },
+    [],
+    undefined
+  );
+
+  const isLoading =
+    profile === undefined ||
+    reports === undefined ||
+    geminiSetting === undefined;
+
+  const geminiApiKey =
+    (geminiSetting?.value?.trim() || profile?.geminiApiKey?.trim()) ?? null;
 
   const upsertProfile = useCallback(
     async (data: Omit<UserProfile, "id" | "updatedAt">) => {
@@ -93,9 +117,20 @@ export function useIndexedDB() {
     []
   );
 
+  const saveGeminiKey = useCallback(async (apiKey: string | null) => {
+    return updateGeminiApiKey(apiKey);
+  }, []);
+
   const saveReport = useCallback(async (report: MonthlyReport) => {
     return dbSaveReport(report);
   }, []);
+
+  const saveDocxBlob = useCallback(
+    async (reportId: string, blob: Blob) => {
+      return dbSaveReportDocxBlob(reportId, blob);
+    },
+    []
+  );
 
   const removeReport = useCallback(async (id: string) => {
     await dbDeleteReport(id);
@@ -108,13 +143,32 @@ export function useIndexedDB() {
     []
   );
 
+  const cloneReport = useCallback(
+    async (source: MonthlyReport) => {
+      const all = await db.reports.toArray();
+      const maxNum = all.reduce((max, r) => Math.max(max, r.reportNumber), 0);
+      const currentProfile = await db.profiles.get(PRIMARY_PROFILE_ID);
+      const cloned = buildClonedReportForNextPeriod(
+        source,
+        currentProfile ?? null,
+        maxNum + 1
+      );
+      return dbSaveReport(cloned);
+    },
+    []
+  );
+
   return {
     profile: profile ?? null,
     reports: reports ?? [],
+    geminiApiKey,
     isLoading,
     upsertProfile,
+    saveGeminiKey,
     saveReport,
+    saveDocxBlob,
     removeReport,
     findPreviousReport,
+    cloneReport,
   };
 }

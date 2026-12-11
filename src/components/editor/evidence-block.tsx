@@ -16,6 +16,7 @@ import {
   ImageEditor,
   type EditedImageResult,
 } from "@/components/editor/image-editor";
+import { useBlobUrl } from "@/hooks/use-blob-url";
 import type { Evidence } from "@/types";
 
 interface EvidenceBlockProps {
@@ -39,13 +40,7 @@ function EvidenceThumbnail({
   onEdit: () => void;
   onDelete: () => void;
 }) {
-  const [url, setUrl] = React.useState<string | null>(null);
-
-  React.useEffect(() => {
-    const objectUrl = URL.createObjectURL(evidence.imageBlob);
-    setUrl(objectUrl);
-    return () => URL.revokeObjectURL(objectUrl);
-  }, [evidence.imageBlob]);
+  const url = useBlobUrl(evidence.imageBlob);
 
   return (
     <div className="flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs">

@@ -52,6 +52,29 @@ export function ImageEditor({
   onOpenChange,
   onSave,
 }: ImageEditorProps) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-4xl">
+        {open && (
+          <ImageEditorBody
+            key={`${imageSource ?? "none"}-${initialMode}`}
+            imageSource={imageSource}
+            initialMode={initialMode}
+            onOpenChange={onOpenChange}
+            onSave={onSave}
+          />
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function ImageEditorBody({
+  imageSource,
+  initialMode = "crop",
+  onOpenChange,
+  onSave,
+}: Omit<ImageEditorProps, "open">) {
   const [mode, setMode] = React.useState<EditorMode>(initialMode);
   const [crop, setCrop] = React.useState<Crop>();
   const [completedCrop, setCompletedCrop] = React.useState<PixelCrop | null>(
@@ -62,7 +85,7 @@ export function ImageEditor({
   const [strokes, setStrokes] = React.useState<BlurPoint[][]>([]);
   const [isDrawing, setIsDrawing] = React.useState(false);
   const [croppedDataUrl, setCroppedDataUrl] = React.useState<string | null>(
-    null
+    initialMode === "blur" ? imageSource : null
   );
   const [isExporting, setIsExporting] = React.useState(false);
 
@@ -71,18 +94,6 @@ export function ImageEditor({
   const baseCanvasRef = React.useRef<HTMLCanvasElement | null>(null);
   const preBlurredCanvasRef = React.useRef<HTMLCanvasElement | null>(null);
   const currentStrokeRef = React.useRef<BlurPoint[]>([]);
-
-  // Reiniciar estado cuando se abre una nueva imagen
-  React.useEffect(() => {
-    if (open) {
-      setMode(initialMode);
-      setCrop(undefined);
-      setCompletedCrop(null);
-      setAspect(undefined);
-      setStrokes([]);
-      setCroppedDataUrl(initialMode === "blur" ? imageSource : null);
-    }
-  }, [open, imageSource, initialMode]);
 
   const buildCroppedDataUrl = React.useCallback((): string | null => {
     const image = imgRef.current;
@@ -322,176 +333,174 @@ export function ImageEditor({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-4xl">
-        <DialogHeader>
-          <div className="flex flex-wrap items-center gap-2">
-            <DialogTitle>Editor de Evidencia (Recorte y Privacidad)</DialogTitle>
-            <Badge variant="sena">Ley 1581 de 2012 · Blur 12px local</Badge>
-          </div>
-          <DialogDescription>
-            Recorta el área relevante y difumina cédulas, teléfonos, correos o
-            rostros antes de incrustar la evidencia en el informe.
-          </DialogDescription>
-        </DialogHeader>
+    <>
+      <DialogHeader>
+        <div className="flex flex-wrap items-center gap-2">
+          <DialogTitle>Editor de Evidencia (Recorte y Privacidad)</DialogTitle>
+          <Badge variant="sena">Ley 1581 de 2012 · Blur 12px local</Badge>
+        </div>
+        <DialogDescription>
+          Recorta el área relevante y difumina cédulas, teléfonos, correos o
+          rostros antes de incrustar la evidencia en el informe.
+        </DialogDescription>
+      </DialogHeader>
 
-        {/* Selector de modo */}
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-2.5">
-          <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              size="sm"
-              variant={mode === "crop" ? "default" : "outline"}
-              onClick={() => setMode("crop")}
-            >
-              <CropIcon className="h-4 w-4" />
-              1. Recortar
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant={mode === "blur" ? "default" : "outline"}
-              onClick={enterBlurMode}
-            >
-              <ShieldAlert className="h-4 w-4" />
-              2. Difuminar Datos (Blur 12px)
-            </Button>
-          </div>
-
-          {mode === "crop" ? (
-            <div className="flex items-center gap-1.5 text-xs">
-              <span className="text-slate-500">Proporción:</span>
-              {[
-                { label: "Libre", value: undefined },
-                { label: "4:3", value: 4 / 3 },
-                { label: "16:9", value: 16 / 9 },
-              ].map((preset) => (
-                <button
-                  key={preset.label}
-                  type="button"
-                  onClick={() => setAspect(preset.value)}
-                  className={`rounded-md px-2.5 py-1 font-semibold transition cursor-pointer ${
-                    aspect === preset.value
-                      ? "bg-[#39A900] text-white"
-                      : "bg-white text-slate-700 border border-slate-200 hover:bg-slate-100"
-                  }`}
-                >
-                  {preset.label}
-                </button>
-              ))}
-            </div>
-          ) : (
-            <div className="flex flex-wrap items-center gap-3 text-xs">
-              <label className="flex items-center gap-2 font-medium text-slate-700">
-                Pincel: {brushSize}px
-                <input
-                  type="range"
-                  min={14}
-                  max={48}
-                  value={brushSize}
-                  onChange={(e) => setBrushSize(Number(e.target.value))}
-                  className="accent-[#39A900]"
-                />
-              </label>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={strokes.length === 0}
-                onClick={handleUndoStroke}
-              >
-                <Undo2 className="h-3.5 w-3.5" />
-                Deshacer
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={strokes.length === 0}
-                onClick={handleResetBlur}
-              >
-                <RotateCcw className="h-3.5 w-3.5" />
-                Limpiar blur
-              </Button>
-            </div>
-          )}
+      {/* Selector de modo */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-2.5">
+        <div className="flex items-center gap-2">
+          <Button
+            type="button"
+            size="sm"
+            variant={mode === "crop" ? "default" : "outline"}
+            onClick={() => setMode("crop")}
+          >
+            <CropIcon className="h-4 w-4" />
+            1. Recortar
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant={mode === "blur" ? "default" : "outline"}
+            onClick={enterBlurMode}
+          >
+            <ShieldAlert className="h-4 w-4" />
+            2. Difuminar Datos (Blur 12px)
+          </Button>
         </div>
 
-        {/* Área de lienzo */}
-        <div className="flex min-h-[300px] max-h-[54vh] items-center justify-center overflow-auto rounded-xl border border-slate-200 bg-slate-900/5 p-3">
-          {imageSource && mode === "crop" && (
-            <ReactCrop
-              crop={crop}
-              onChange={(c) => setCrop(c)}
-              onComplete={(c) => setCompletedCrop(c)}
-              aspect={aspect}
-            >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                ref={imgRef}
-                src={imageSource}
-                alt="Evidencia a recortar"
-                className="max-h-[48vh] w-auto object-contain"
+        {mode === "crop" ? (
+          <div className="flex items-center gap-1.5 text-xs">
+            <span className="text-slate-500">Proporción:</span>
+            {[
+              { label: "Libre", value: undefined },
+              { label: "4:3", value: 4 / 3 },
+              { label: "16:9", value: 16 / 9 },
+            ].map((preset) => (
+              <button
+                key={preset.label}
+                type="button"
+                onClick={() => setAspect(preset.value)}
+                className={`rounded-md px-2.5 py-1 font-semibold transition cursor-pointer ${
+                  aspect === preset.value
+                    ? "bg-[#39A900] text-white"
+                    : "bg-white text-slate-700 border border-slate-200 hover:bg-slate-100"
+                }`}
+              >
+                {preset.label}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <div className="flex flex-wrap items-center gap-3 text-xs">
+            <label className="flex items-center gap-2 font-medium text-slate-700">
+              Pincel: {brushSize}px
+              <input
+                type="range"
+                min={14}
+                max={48}
+                value={brushSize}
+                onChange={(e) => setBrushSize(Number(e.target.value))}
+                className="accent-[#39A900]"
               />
-            </ReactCrop>
-          )}
-
-          {mode === "blur" && (
-            <div className="relative flex flex-col items-center">
-              <canvas
-                ref={blurCanvasRef}
-                onPointerDown={handlePointerDown}
-                onPointerMove={handlePointerMove}
-                onPointerUp={handlePointerUp}
-                onPointerCancel={handlePointerUp}
-                className="max-h-[48vh] max-w-full cursor-crosshair touch-none rounded-lg shadow-sm"
-                aria-label="Lienzo de difuminado de datos sensibles"
-              />
-              <p className="mt-2 flex items-center gap-1.5 text-xs text-slate-600">
-                <Sparkles className="h-3.5 w-3.5 text-[#39A900]" />
-                Arrastra sobre datos sensibles para aplicar difuminado permanente
-                de 12px.
-              </p>
-            </div>
-          )}
-        </div>
-
-        {/* Acciones finales */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-          <p className="text-xs text-slate-500">
-            {strokes.length > 0
-              ? `Privacidad aplicada: ${strokes.length} trazo(s) de difuminado.`
-              : "Procesamiento 100% local en memoria del navegador."}
-          </p>
-          <div className="flex items-center gap-2">
+            </label>
             <Button
               type="button"
               variant="outline"
-              onClick={() => onOpenChange(false)}
+              size="sm"
+              disabled={strokes.length === 0}
+              onClick={handleUndoStroke}
             >
-              Cancelar
+              <Undo2 className="h-3.5 w-3.5" />
+              Deshacer
             </Button>
-            {mode === "crop" && (
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={enterBlurMode}
-              >
-                <ShieldAlert className="h-4 w-4 text-[#2E8700]" />
-                Ir a Difuminar
-              </Button>
-            )}
             <Button
               type="button"
-              onClick={handleConfirmSave}
-              disabled={isExporting || !imageSource}
+              variant="outline"
+              size="sm"
+              disabled={strokes.length === 0}
+              onClick={handleResetBlur}
             >
-              <Check className="h-4 w-4" />
-              {isExporting ? "Guardando..." : "Guardar Evidencia"}
+              <RotateCcw className="h-3.5 w-3.5" />
+              Limpiar blur
             </Button>
           </div>
+        )}
+      </div>
+
+      {/* Área de lienzo */}
+      <div className="flex min-h-[300px] max-h-[54vh] items-center justify-center overflow-auto rounded-xl border border-slate-200 bg-slate-900/5 p-3">
+        {imageSource && mode === "crop" && (
+          <ReactCrop
+            crop={crop}
+            onChange={(c) => setCrop(c)}
+            onComplete={(c) => setCompletedCrop(c)}
+            aspect={aspect}
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              ref={imgRef}
+              src={imageSource}
+              alt="Evidencia a recortar"
+              className="max-h-[48vh] w-auto object-contain"
+            />
+          </ReactCrop>
+        )}
+
+        {mode === "blur" && (
+          <div className="relative flex flex-col items-center">
+            <canvas
+              ref={blurCanvasRef}
+              onPointerDown={handlePointerDown}
+              onPointerMove={handlePointerMove}
+              onPointerUp={handlePointerUp}
+              onPointerCancel={handlePointerUp}
+              className="max-h-[48vh] max-w-full cursor-crosshair touch-none rounded-lg shadow-sm"
+              aria-label="Lienzo de difuminado de datos sensibles"
+            />
+            <p className="mt-2 flex items-center gap-1.5 text-xs text-slate-600">
+              <Sparkles className="h-3.5 w-3.5 text-[#39A900]" />
+              Arrastra sobre datos sensibles para aplicar difuminado permanente
+              de 12px.
+            </p>
+          </div>
+        )}
+      </div>
+
+      {/* Acciones finales */}
+      <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+        <p className="text-xs text-slate-500">
+          {strokes.length > 0
+            ? `Privacidad aplicada: ${strokes.length} trazo(s) de difuminado.`
+            : "Procesamiento 100% local en memoria del navegador."}
+        </p>
+        <div className="flex items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => onOpenChange(false)}
+          >
+            Cancelar
+          </Button>
+          {mode === "crop" && (
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={enterBlurMode}
+            >
+              <ShieldAlert className="h-4 w-4 text-[#2E8700]" />
+              Ir a Difuminar
+            </Button>
+          )}
+          <Button
+            type="button"
+            onClick={handleConfirmSave}
+            disabled={isExporting || !imageSource}
+          >
+            <Check className="h-4 w-4" />
+            {isExporting ? "Guardando..." : "Guardar Evidencia"}
+          </Button>
         </div>
-      </DialogContent>
-    </Dialog>
+      </div>
+    </>
   );
 }

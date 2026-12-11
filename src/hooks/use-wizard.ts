@@ -14,6 +14,10 @@ interface WizardContextValue {
   reports: MonthlyReport[];
   activeReport: MonthlyReport | null;
   previousReport: MonthlyReport | null;
+  geminiApiKey: string | null;
+  aiModalOpen: boolean;
+  setAiModalOpen: (open: boolean) => void;
+  openAiKeyModal: () => void;
   isLoading: boolean;
   isSaving: boolean;
   lastSavedAt: string | null;
@@ -22,13 +26,16 @@ interface WizardContextValue {
   upsertProfile: (
     data: Omit<UserProfile, "id" | "updatedAt">
   ) => Promise<UserProfile>;
+  saveGeminiApiKey: (apiKey: string | null) => Promise<string | null>;
   updateActiveReport: (
     updater:
       | Partial<MonthlyReport>
       | ((prev: MonthlyReport) => MonthlyReport)
   ) => Promise<MonthlyReport>;
+  saveExportedDocxBlob: (reportId: string, blob: Blob) => Promise<void>;
   selectReport: (reportId: string) => void;
   startNewReport: () => Promise<MonthlyReport>;
+  cloneLatestReport: () => Promise<MonthlyReport | null>;
 }
 
 const WizardContext = React.createContext<WizardContextValue | null>(null);
@@ -46,16 +53,25 @@ export function WizardProvider({ children }: { children: React.ReactNode }) {
   const {
     profile,
     reports,
+    geminiApiKey,
     isLoading,
     upsertProfile: dbUpsertProfile,
+    saveGeminiKey,
     saveReport,
+    saveDocxBlob,
+    cloneReport,
   } = useIndexedDB();
 
   const [activeReportId, setActiveReportId] = React.useState<string | null>(
-    null
+    () =>
+      typeof window !== "undefined"
+        ? window.sessionStorage.getItem(ACTIVE_REPORT_STORAGE_KEY)
+        : null
   );
   const [isSaving, setIsSaving] = React.useState(false);
   const [lastSavedAt, setLastSavedAt] = React.useState<string | null>(null);
+  const [aiModalOpen, setAiModalOpen] = React.useState(false);
+  const creatingInitialRef = React.useRef(false);
 
   // Hidratar ID de reporte activo desde sessionStorage o el más reciente en IndexedDB
   React.useEffect(() => {
@@ -66,27 +82,32 @@ export function WizardProvider({ children }: { children: React.ReactNode }) {
         : null;
 
     if (storedId && reports.some((r) => r.id === storedId)) {
-      setActiveReportId(storedId);
       return;
     }
 
     if (reports.length > 0) {
       const latest = reports[0];
-      setActiveReportId(latest.id);
       if (typeof window !== "undefined") {
         window.sessionStorage.setItem(ACTIVE_REPORT_STORAGE_KEY, latest.id);
       }
       return;
     }
 
+    if (creatingInitialRef.current) return;
+    creatingInitialRef.current = true;
+
     // Crear borrador inicial automáticamente si no existe ninguno
     const initial = buildEmptyReport(profile ?? undefined);
-    void saveReport(initial).then((saved) => {
-      setActiveReportId(saved.id);
-      if (typeof window !== "undefined") {
-        window.sessionStorage.setItem(ACTIVE_REPORT_STORAGE_KEY, saved.id);
-      }
-    });
+    void saveReport(initial)
+      .then((saved) => {
+        setActiveReportId(saved.id);
+        if (typeof window !== "undefined") {
+          window.sessionStorage.setItem(ACTIVE_REPORT_STORAGE_KEY, saved.id);
+        }
+      })
+      .finally(() => {
+        creatingInitialRef.current = false;
+      });
   }, [isLoading, reports, profile, saveReport]);
 
   const activeReport = React.useMemo(() => {
@@ -128,6 +149,20 @@ export function WizardProvider({ children }: { children: React.ReactNode }) {
     [dbUpsertProfile]
   );
 
+  const saveGeminiApiKey = React.useCallback(
+    async (apiKey: string | null) => {
+      setIsSaving(true);
+      try {
+        const saved = await saveGeminiKey(apiKey);
+        setLastSavedAt(new Date().toISOString());
+        return saved;
+      } finally {
+        setIsSaving(false);
+      }
+    },
+    [saveGeminiKey]
+  );
+
   const updateActiveReport = React.useCallback(
     async (
       updater:
@@ -155,6 +190,21 @@ export function WizardProvider({ children }: { children: React.ReactNode }) {
     [activeReport, profile, saveReport]
   );
 
+  const saveExportedDocxBlob = React.useCallback(
+    async (reportId: string, blob: Blob) => {
+      setIsSaving(true);
+      try {
+        const saved = await saveDocxBlob(reportId, blob);
+        if (saved) {
+          setLastSavedAt(saved.updatedAt);
+        }
+      } finally {
+        setIsSaving(false);
+      }
+    },
+    [saveDocxBlob]
+  );
+
   const selectReport = React.useCallback((reportId: string) => {
     setActiveReportId(reportId);
     if (typeof window !== "undefined") {
@@ -176,6 +226,18 @@ export function WizardProvider({ children }: { children: React.ReactNode }) {
     setLastSavedAt(saved.updatedAt);
     return saved;
   }, [profile, reports, saveReport]);
+
+  const cloneLatestReport = React.useCallback(async () => {
+    const source = activeReport ?? reports[0];
+    if (!source) return null;
+    const saved = await cloneReport(source);
+    setActiveReportId(saved.id);
+    if (typeof window !== "undefined") {
+      window.sessionStorage.setItem(ACTIVE_REPORT_STORAGE_KEY, saved.id);
+    }
+    setLastSavedAt(saved.updatedAt);
+    return saved;
+  }, [activeReport, reports, cloneReport]);
 
   const stepCompletion = React.useMemo<Record<WizardStep, boolean>>(() => {
     const step1Done = Boolean(
@@ -228,6 +290,10 @@ export function WizardProvider({ children }: { children: React.ReactNode }) {
     return Math.round((completed / 4) * 100);
   }, [stepCompletion]);
 
+  const openAiKeyModal = React.useCallback(() => {
+    setAiModalOpen(true);
+  }, []);
+
   const value = React.useMemo<WizardContextValue>(
     () => ({
       currentStep,
@@ -236,15 +302,22 @@ export function WizardProvider({ children }: { children: React.ReactNode }) {
       reports,
       activeReport,
       previousReport,
+      geminiApiKey,
+      aiModalOpen,
+      setAiModalOpen,
+      openAiKeyModal,
       isLoading,
       isSaving,
       lastSavedAt,
       stepCompletion,
       progressPercent,
       upsertProfile,
+      saveGeminiApiKey,
       updateActiveReport,
+      saveExportedDocxBlob,
       selectReport,
       startNewReport,
+      cloneLatestReport,
     }),
     [
       currentStep,
@@ -253,15 +326,21 @@ export function WizardProvider({ children }: { children: React.ReactNode }) {
       reports,
       activeReport,
       previousReport,
+      geminiApiKey,
+      aiModalOpen,
+      openAiKeyModal,
       isLoading,
       isSaving,
       lastSavedAt,
       stepCompletion,
       progressPercent,
       upsertProfile,
+      saveGeminiApiKey,
       updateActiveReport,
+      saveExportedDocxBlob,
       selectReport,
       startNewReport,
+      cloneLatestReport,
     ]
   );
 

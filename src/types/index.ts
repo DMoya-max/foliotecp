@@ -29,6 +29,12 @@ export interface UserProfile {
   signatureUpdatedAt: string | null;
   /** Obligaciones contractuales literales en modo solo lectura. */
   obligations: readonly Obligation[];
+  /** Indica si las obligaciones ya quedaron bloqueadas como texto contractual inmutable. */
+  obligationsLocked?: boolean;
+  /** Últimas acciones de referencia por número de orden extraídas de un informe previo. */
+  referenceActions?: Record<number, string>;
+  /** API Key opcional de Google AI Studio (BYOK) guardada únicamente en IndexedDB local. */
+  geminiApiKey?: string | null;
   /** Nombre del último archivo .docx/.pdf importado (si aplica). */
   sourceFileName?: string | null;
   updatedAt: string;
@@ -101,6 +107,10 @@ export interface MonthlyReport {
   hasTravels: boolean;
   travels: TravelRow[];
   responses: Record<string, ObligationResponse>;
+  /** Último archivo .docx oficial generado y persistido localmente en IndexedDB. */
+  ultimoDocxBlob?: Blob | null;
+  /** Marca de tiempo ISO de la última exportación completada. */
+  lastExportedAt?: string | null;
   status: ReportStatus;
   createdAt: string;
   updatedAt: string;
@@ -132,6 +142,10 @@ export interface ParsedPreviousReport {
   supervisorName?: string;
   supervisorRole?: string;
   obligations: Obligation[];
+  /** Última acción registrada por orden de obligación en el informe importado. */
+  referenceActions?: Record<number, string>;
+  socialSecurityNumber?: string;
+  socialSecurityOperator?: string;
 }
 
 export interface AnnexMapping {
@@ -139,4 +153,27 @@ export interface AnnexMapping {
   obligationId: string;
   annexCode: string;
   evidence: Evidence;
+}
+
+export interface GeminiActionResult {
+  accion_redactada: string;
+  verbo_principal: string;
+}
+
+export interface GeminiEvidenceResult {
+  etiqueta_tabla: string;
+  pie_de_foto: string;
+}
+
+export type AuditSeverity = "error" | "warning" | "info";
+
+export interface AuditHallazgo {
+  obligacion_id: string;
+  severidad: AuditSeverity;
+  mensaje: string;
+}
+
+export interface GeminiAuditResult {
+  aprobado: boolean;
+  hallazgos: AuditHallazgo[];
 }

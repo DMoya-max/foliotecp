@@ -11,8 +11,11 @@ import {
   ArrowLeft,
   Calendar,
   HardDrive,
+  CopyPlus,
+  Download,
 } from "lucide-react";
 import { buildEmptyReport, useIndexedDB } from "@/hooks/use-indexed-db";
+import type { MonthlyReport } from "@/types";
 import { SenaBadge } from "@/components/shared/sena-badge";
 import { OfflineBanner } from "@/components/shared/offline-banner";
 import {
@@ -44,14 +47,42 @@ const ACTIVE_REPORT_STORAGE_KEY = "foliotec_active_report_id";
 
 export default function HistorialPage() {
   const router = useRouter();
-  const { profile, reports, isLoading, saveReport, removeReport } =
-    useIndexedDB();
+  const {
+    profile,
+    reports,
+    isLoading,
+    saveReport,
+    removeReport,
+    cloneReport,
+  } = useIndexedDB();
 
   const handleOpenReport = (id: string) => {
     if (typeof window !== "undefined") {
       window.sessionStorage.setItem(ACTIVE_REPORT_STORAGE_KEY, id);
     }
     router.push("/app/paso-3");
+  };
+
+  const handleCloneReport = async (report: MonthlyReport) => {
+    const cloned = await cloneReport(report);
+    if (typeof window !== "undefined") {
+      window.sessionStorage.setItem(ACTIVE_REPORT_STORAGE_KEY, cloned.id);
+    }
+    router.push("/app/paso-2");
+  };
+
+  const handleDownloadSavedDocx = (report: MonthlyReport) => {
+    if (!report.ultimoDocxBlob) return;
+    const url = URL.createObjectURL(report.ultimoDocxBlob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `Informe_${report.reportNumber}_${report.year}.${String(
+      report.month
+    ).padStart(2, "0")}_GCCON-F-087-V3.docx`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
   };
 
   const handleCreateNew = async () => {
@@ -174,12 +205,32 @@ export default function HistorialPage() {
                       </span>
                     </div>
 
-                    <div className="flex items-center justify-between border-t border-slate-100 pt-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
                       <span className="text-[11px] text-slate-500">
                         Editado{" "}
                         {new Date(report.updatedAt).toLocaleDateString("es-CO")}
                       </span>
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {report.ultimoDocxBlob && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => handleDownloadSavedDocx(report)}
+                            title="Descargar último .docx guardado en IndexedDB"
+                          >
+                            <Download className="h-4 w-4 text-[#39A900]" />
+                            .docx
+                          </Button>
+                        )}
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => void handleCloneReport(report)}
+                          title="Clonar datos base para el mes siguiente"
+                        >
+                          <CopyPlus className="h-4 w-4 text-[#39A900]" />
+                          Clonar mes
+                        </Button>
                         <Button
                           variant="ghost"
                           size="sm"

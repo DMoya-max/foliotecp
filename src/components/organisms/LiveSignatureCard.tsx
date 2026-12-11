@@ -19,6 +19,25 @@ export interface LiveSignatureCardProps {
   onSyncProfile: () => Promise<void>;
 }
 
+async function normalizeSignatureViaBackend(blob: Blob): Promise<Blob> {
+  if (typeof navigator !== "undefined" && !navigator.onLine) {
+    return blob;
+  }
+  try {
+    const fd = new FormData();
+    fd.append("file", blob, "firma.png");
+    const res = await fetch("/api/normalizar-firma", {
+      method: "POST",
+      body: fd,
+    });
+    if (!res.ok) return blob;
+    const normalizedBlob = await res.blob();
+    return normalizedBlob.size > 0 ? normalizedBlob : blob;
+  } catch {
+    return blob;
+  }
+}
+
 export function LiveSignatureCard({
   fullName,
   documentId,
@@ -29,6 +48,7 @@ export function LiveSignatureCard({
   onSyncProfile,
 }: LiveSignatureCardProps) {
   const [hasNewStrokes, setHasNewStrokes] = React.useState(false);
+  const [isNormalizing, setIsNormalizing] = React.useState(false);
   const sigRef = React.useRef<SignatureCanvas | null>(null);
   const pngInputRef = React.useRef<HTMLInputElement | null>(null);
 
@@ -41,11 +61,14 @@ export function LiveSignatureCard({
   const handleUploadPng = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    setIsNormalizing(true);
     try {
-      const blob = await processUploadedPngSignature(file);
+      const localBlob = await processUploadedPngSignature(file);
+      const blob = await normalizeSignatureViaBackend(localBlob);
       setHasNewStrokes(false);
       await onSaveSignatureBlob(blob);
     } finally {
+      setIsNormalizing(false);
       if (pngInputRef.current) pngInputRef.current.value = "";
     }
   };
@@ -55,14 +78,20 @@ export function LiveSignatureCard({
     if (pad && !pad.isEmpty()) {
       const trimmed = trimSignatureCanvas(pad.getCanvas(), 12);
       if (trimmed) {
-        const blob = await new Promise<Blob | null>((resolve) =>
-          trimmed.toBlob((b) => resolve(b), "image/png")
-        );
-        if (blob) {
-          setHasNewStrokes(false);
-          pad.clear();
-          await onSaveSignatureBlob(blob);
-          return;
+        setIsNormalizing(true);
+        try {
+          const localBlob = await new Promise<Blob | null>((resolve) =>
+            trimmed.toBlob((b) => resolve(b), "image/png")
+          );
+          if (localBlob) {
+            const blob = await normalizeSignatureViaBackend(localBlob);
+            setHasNewStrokes(false);
+            pad.clear();
+            await onSaveSignatureBlob(blob);
+            return;
+          }
+        } finally {
+          setIsNormalizing(false);
         }
       }
     }
@@ -162,11 +191,12 @@ export function LiveSignatureCard({
           type="button"
           variant="sena"
           size="sm"
+          disabled={isNormalizing}
           onClick={handleSave}
           className="px-4"
         >
           <BadgeCheck className="h-4 w-4" />
-          Guardar Firma en Perfil
+          {isNormalizing ? "Normalizando PNG..." : "Guardar Firma en Perfil"}
         </ActionButton>
       </div>
     </GlassCard>

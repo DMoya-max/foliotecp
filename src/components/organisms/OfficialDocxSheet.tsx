@@ -12,6 +12,7 @@ import {
   INACTIVITY_STANDARD_TEXT,
   type DocumentFontFamily,
 } from "@/features/report";
+import { useBlobUrl } from "@/hooks/use-blob-url";
 import { cn } from "@/components/ui/cn";
 import type { AnnexMapping, MonthlyReport, UserProfile } from "@/types";
 
@@ -27,13 +28,7 @@ export interface OfficialDocxSheetProps {
 }
 
 function SheetCaptureImage({ blob, alt }: { blob: Blob; alt: string }) {
-  const [url, setUrl] = React.useState<string | null>(null);
-
-  React.useEffect(() => {
-    const objectUrl = URL.createObjectURL(blob);
-    setUrl(objectUrl);
-    return () => URL.revokeObjectURL(objectUrl);
-  }, [blob]);
+  const url = useBlobUrl(blob);
 
   if (!url) return null;
   return (
@@ -119,7 +114,7 @@ export function OfficialDocxSheet({
         fontSize: `${fontSizePt}pt`,
       }}
       className={cn(
-        "mx-auto rounded-xl border border-slate-200/80 bg-white p-7 leading-relaxed text-slate-900 shadow-[0_12px_36px_rgba(15,23,42,0.08)] lg:p-10",
+        "mx-auto rounded-xl border border-slate-200/80 bg-white p-7 leading-relaxed text-slate-900 shadow-[0_12px_36px_rgba(15,23,42,0.08)] lg:p-10 print:rounded-none print:border-0 print:p-0 print:shadow-none",
         className
       )}
     >

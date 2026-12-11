@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home } from "lucide-react";
+import { Home, Sparkles } from "lucide-react";
 import { SignaturePreviewBadge } from "@/components/molecules";
 import { cn } from "@/components/ui/cn";
 
@@ -12,6 +12,8 @@ export interface TopCornerCapsulesProps {
   contractLabel: string;
   signatureUrl: string | null;
   showHomeButton?: boolean;
+  hasGeminiKey?: boolean;
+  onOpenAiConfig?: () => void;
 }
 
 export function TopCornerCapsules({
@@ -20,6 +22,8 @@ export function TopCornerCapsules({
   contractLabel,
   signatureUrl,
   showHomeButton,
+  hasGeminiKey = false,
+  onOpenAiConfig,
 }: TopCornerCapsulesProps) {
   const pathname = usePathname();
   const shouldShowHome =
@@ -42,34 +46,55 @@ export function TopCornerCapsules({
         </span>
       </Link>
 
-      {/* Cápsula Esquina Superior Derecha: Contratista, Firma y Botón Hogar (oculto en Inicio) */}
-      <div
-        className={cn(
-          "pointer-events-auto inline-flex h-[52px] items-center gap-3.5 rounded-full border border-white bg-white/95 py-2 pl-5 ring-1 ring-slate-200/90 shadow-[0_8px_24px_rgba(15,23,42,0.06)] backdrop-blur-xl transition-all hover:shadow-[0_10px_28px_rgba(15,23,42,0.09)]",
-          shouldShowHome ? "pr-2.5" : "pr-3.5"
-        )}
-      >
-        <div className="hidden text-right sm:block">
-          <p className="text-xs font-bold leading-tight text-slate-900">
-            {contractorName}
-          </p>
-          <p className="mt-0.5 font-mono text-[10px] leading-tight text-slate-500">
-            {contractLabel}
-          </p>
-        </div>
-
-        <SignaturePreviewBadge signatureUrl={signatureUrl} />
-
-        {shouldShowHome && (
-          <Link
-            href="/"
-            aria-label="Ir al Inicio"
-            title="Ir al Inicio"
-            className="flex h-9 w-9 items-center justify-center rounded-full bg-[#39A900] text-white shadow-xs transition-all hover:bg-[#2E8700] active:scale-95"
+      {/* Cápsula Esquina Superior Derecha: IA BYOK, Contratista, Firma y Botón Hogar */}
+      <div className="pointer-events-auto flex items-center gap-2.5">
+        {onOpenAiConfig && (
+          <button
+            type="button"
+            onClick={onOpenAiConfig}
+            title="Configurar API Key gratuita de Google AI Studio (Gemini 2.5 Flash)"
+            className={cn(
+              "inline-flex h-[42px] items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold shadow-[0_6px_18px_rgba(15,23,42,0.06)] backdrop-blur-xl transition-all hover:shadow-[0_8px_22px_rgba(124,58,237,0.16)] cursor-pointer",
+              hasGeminiKey
+                ? "border-violet-200 bg-violet-50/95 text-violet-700"
+                : "border-white bg-white/95 text-slate-600 ring-1 ring-slate-200/90 hover:text-violet-700"
+            )}
           >
-            <Home className="h-4 w-4" />
-          </Link>
+            <Sparkles className="h-3.5 w-3.5 text-[#7C3AED]" />
+            <span className="hidden md:inline">
+              {hasGeminiKey ? "Gemini 2.5" : "IA Gratis"}
+            </span>
+          </button>
         )}
+
+        <div
+          className={cn(
+            "inline-flex h-[52px] items-center gap-3.5 rounded-full border border-white bg-white/95 py-2 pl-5 ring-1 ring-slate-200/90 shadow-[0_8px_24px_rgba(15,23,42,0.06)] backdrop-blur-xl transition-all hover:shadow-[0_10px_28px_rgba(15,23,42,0.09)]",
+            shouldShowHome ? "pr-2.5" : "pr-3.5"
+          )}
+        >
+          <div className="hidden text-right sm:block">
+            <p className="text-xs font-bold leading-tight text-slate-900">
+              {contractorName}
+            </p>
+            <p className="mt-0.5 font-mono text-[10px] leading-tight text-slate-500">
+              {contractLabel}
+            </p>
+          </div>
+
+          <SignaturePreviewBadge signatureUrl={signatureUrl} />
+
+          {shouldShowHome && (
+            <Link
+              href="/"
+              aria-label="Ir al Inicio"
+              title="Ir al Inicio"
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-[#39A900] text-white shadow-xs transition-all hover:bg-[#2E8700] active:scale-95"
+            >
+              <Home className="h-4 w-4" />
+            </Link>
+          )}
+        </div>
       </div>
     </header>
   );

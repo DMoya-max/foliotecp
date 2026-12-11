@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import {
-  Pencil,
+  Lock,
   Sparkles,
   History,
   Plus,
@@ -14,10 +14,23 @@ import {
   Loader2,
   ImagePlus,
   Ban,
+  AlertCircle,
+  Check,
 } from "lucide-react";
 import { useWizard } from "@/hooks/use-wizard";
+import { useBlobUrl } from "@/hooks/use-blob-url";
 import { useOffline } from "@/hooks/use-offline";
 import { buildAnnexMappings, INACTIVITY_STANDARD_TEXT } from "@/features/report";
+import {
+  analizarEvidenciaVisual,
+  blobToBase64,
+  redactarAccionContractual,
+} from "@/lib/gemini";
+import {
+  ALLOWED_IMAGE_MIME_TYPES,
+  MAX_IMAGE_SIZE_BYTES,
+  validateUploadedFile,
+} from "@/lib/validators/informeSchema";
 import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -66,6 +79,13 @@ const MONTHS = [
   "Diciembre",
 ];
 
+function makeLocalId(prefix: string): string {
+  if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
+    return crypto.randomUUID();
+  }
+  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+}
+
 function CapturePreviewCanvas({
   blob,
   label,
@@ -75,13 +95,7 @@ function CapturePreviewCanvas({
   label: string;
   framed: boolean;
 }) {
-  const [url, setUrl] = React.useState<string | null>(null);
-
-  React.useEffect(() => {
-    const objectUrl = URL.createObjectURL(blob);
-    setUrl(objectUrl);
-    return () => URL.revokeObjectURL(objectUrl);
-  }, [blob]);
+  const url = useBlobUrl(blob);
 
   if (!url) return null;
 
@@ -118,12 +132,7 @@ function CapturePreviewCanvas({
 }
 
 function LivePeekThumbnail({ blob, alt }: { blob: Blob; alt: string }) {
-  const [url, setUrl] = React.useState<string | null>(null);
-  React.useEffect(() => {
-    const objectUrl = URL.createObjectURL(blob);
-    setUrl(objectUrl);
-    return () => URL.revokeObjectURL(objectUrl);
-  }, [blob]);
+  const url = useBlobUrl(blob);
   if (!url) return null;
   return (
     // eslint-disable-next-line @next/next/no-img-element
@@ -140,6 +149,8 @@ export default function Estacion03TarjetasPage() {
     profile,
     activeReport,
     previousReport,
+    geminiApiKey,
+    openAiKeyModal,
     upsertProfile,
     updateActiveReport,
     goToStep,
@@ -147,8 +158,24 @@ export default function Estacion03TarjetasPage() {
   } = useWizard();
   const { isOffline } = useOffline();
 
-  const [activeIndex, setActiveIndex] = React.useState(0);
+  const [activeIndex, setActiveIndex] = React.useState(() => {
+    if (typeof window === "undefined") return 0;
+    const obParam = Number(
+      new URLSearchParams(window.location.search).get("ob")
+    );
+    return Number.isInteger(obParam) && obParam >= 1 ? obParam - 1 : 0;
+  });
   const [isAiWriting, setIsAiWriting] = React.useState(false);
+  const [describingEvId, setDescribingEvId] = React.useState<string | null>(
+    null
+  );
+  const [aiFeedback, setAiFeedback] = React.useState<{
+    type: "error" | "info";
+    message: string;
+  } | null>(null);
+  const [editableNewObIds, setEditableNewObIds] = React.useState<
+    Record<string, boolean>
+  >({});
 
   // Estado del editor Crop + Blur
   const [editorOpen, setEditorOpen] = React.useState(false);
@@ -170,20 +197,6 @@ export default function Estacion03TarjetasPage() {
     captureId: string | null;
     appendToEvidenceId: string | null;
   }>({ evidenceId: null, captureId: null, appendToEvidenceId: null });
-
-  const didApplyUrlParamRef = React.useRef(false);
-
-  // Leer ?ob=N al entrar desde Estación 04 (solo una vez al hidratar)
-  React.useEffect(() => {
-    if (typeof window === "undefined" || !profile || didApplyUrlParamRef.current)
-      return;
-    didApplyUrlParamRef.current = true;
-    const params = new URLSearchParams(window.location.search);
-    const obParam = Number(params.get("ob"));
-    if (obParam >= 1 && obParam <= profile.obligations.length) {
-      setActiveIndex(obParam - 1);
-    }
-  }, [profile]);
 
   React.useEffect(() => {
     return () => {
@@ -238,6 +251,7 @@ export default function Estacion03TarjetasPage() {
       },
     ];
     await persistObligations(nextObligations);
+    setEditableNewObIds((prev) => ({ ...prev, [newId]: true }));
     setActiveIndex(nextObligations.length - 1);
   };
 
@@ -321,6 +335,11 @@ export default function Estacion03TarjetasPage() {
 
   const currentResponse = getResponse(currentObligation.id);
   const prevResponse = previousReport?.responses[currentObligation.id];
+  const referenceActionText =
+    prevResponse?.actionsText?.trim() ||
+    profile.referenceActions?.[currentObligation.order]?.trim() ||
+    "";
+  const isLiteralEditable = Boolean(editableNewObIds[currentObligation.id]);
 
   const completedCount = obligations.filter((ob) => {
     const r = getResponse(ob.id);
@@ -329,10 +348,41 @@ export default function Estacion03TarjetasPage() {
 
   const handleRedactarIA = async () => {
     setIsAiWriting(true);
+    setAiFeedback(null);
     try {
       const seedText =
         currentResponse.actionsText.trim() ||
         `Ejecuté las actividades correspondientes a ${currentObligation.literal.toLowerCase()}`;
+
+      if (geminiApiKey && !isOffline) {
+        try {
+          const result = await redactarAccionContractual({
+            apiKey: geminiApiKey,
+            obligacionLiteral: currentObligation.literal,
+            notasCrudas: seedText,
+            referenciaMesAnterior: referenceActionText || undefined,
+          });
+          await saveResponse({
+            ...currentResponse,
+            actionsText: result.accion_redactada,
+            aiNormalized: true,
+          });
+          setAiFeedback({
+            type: "info",
+            message: `Redactado con Gemini 2.5 Flash (verbo principal: ${result.verbo_principal}).`,
+          });
+          return;
+        } catch (err) {
+          setAiFeedback({
+            type: "error",
+            message:
+              err instanceof Error
+                ? err.message
+                : "No se pudo consultar Gemini 2.5 Flash.",
+          });
+          return;
+        }
+      }
 
       if (isOffline) {
         const clean =
@@ -369,12 +419,13 @@ export default function Estacion03TarjetasPage() {
   };
 
   const handleReusePrevious = async () => {
-    if (!prevResponse) return;
+    if (!referenceActionText) return;
+    setAiFeedback(null);
     await saveResponse({
       ...currentResponse,
-      executed: prevResponse.executed,
-      actionsText: prevResponse.actionsText,
-      aiNormalized: prevResponse.aiNormalized,
+      executed: prevResponse?.executed ?? true,
+      actionsText: referenceActionText,
+      aiNormalized: prevResponse?.aiNormalized ?? false,
     });
   };
 
@@ -407,21 +458,31 @@ export default function Estacion03TarjetasPage() {
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    const check = validateUploadedFile(file, {
+      allowedMimes: ALLOWED_IMAGE_MIME_TYPES,
+      allowedExtensions: [".png", ".jpg", ".jpeg", ".webp"],
+      maxBytes: MAX_IMAGE_SIZE_BYTES,
+      label: "imagen de evidencia",
+    });
+    if (!check.valid) {
+      setAiFeedback({
+        type: "error",
+        message: check.error || "Formato o tamaño de imagen no permitido.",
+      });
+      if (fileInputRef.current) fileInputRef.current.value = "";
+      return;
+    }
+    setAiFeedback(null);
     openEditorWithBlob(file, uploadTargetRef.current, "crop");
     if (fileInputRef.current) fileInputRef.current.value = "";
   };
-
-  const makeCaptureId = () =>
-    typeof crypto !== "undefined" && "randomUUID" in crypto
-      ? crypto.randomUUID()
-      : `cap-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 
   const handleEditorSave = async (result: EditedImageResult) => {
     // Caso 1: Agregar una nueva captura adicional al mismo Anexo (ej. Anexo 1.2)
     if (editingTarget.appendToEvidenceId) {
       const targetEvId = editingTarget.appendToEvidenceId;
       const newCap: EvidenceCapture = {
-        id: makeCaptureId(),
+        id: makeLocalId("cap"),
         imageBlob: result.blob,
         mimeType: result.mimeType,
         width: result.width,
@@ -488,7 +549,7 @@ export default function Estacion03TarjetasPage() {
     // Caso 3: Crear un nuevo Anexo con su primera captura
     const nextIdx = currentResponse.evidences.length + 1;
     const initialCap: EvidenceCapture = {
-      id: makeCaptureId(),
+      id: makeLocalId("cap"),
       imageBlob: result.blob,
       mimeType: result.mimeType,
       width: result.width,
@@ -496,10 +557,7 @@ export default function Estacion03TarjetasPage() {
       hasPrivacyBlur: result.hasPrivacyBlur,
     };
     const newEv: Evidence = {
-      id:
-        typeof crypto !== "undefined" && "randomUUID" in crypto
-          ? crypto.randomUUID()
-          : `ev-${Date.now()}`,
+      id: makeLocalId("ev"),
       obligationId: currentObligation.id,
       label: `Evidencia ${currentObligation.order}.${nextIdx}`,
       description: `Soporte visual de la obligación #${currentObligation.order}`,
@@ -554,6 +612,43 @@ export default function Estacion03TarjetasPage() {
   };
 
   const handleAutoDescribeEvidence = async (ev: Evidence, idx: number) => {
+    const annexCode =
+      currentResponse.evidences.length === 1
+        ? `Anexo ${currentObligation.order}`
+        : `Anexo ${currentObligation.order}.${idx + 1}`;
+
+    if (geminiApiKey && !isOffline) {
+      setDescribingEvId(ev.id);
+      setAiFeedback(null);
+      try {
+        const { data, mimeType } = await blobToBase64(ev.imageBlob);
+        const result = await analizarEvidenciaVisual({
+          apiKey: geminiApiKey,
+          imageBase64: data,
+          mimeType,
+          obligacionLiteral: currentObligation.literal,
+          accionRealizada: currentResponse.actionsText,
+          codigoAnexo: annexCode,
+        });
+        await handleUpdateEvidenceMeta(ev.id, {
+          label: result.etiqueta_tabla,
+          description: result.pie_de_foto,
+        });
+        return;
+      } catch (err) {
+        setAiFeedback({
+          type: "error",
+          message:
+            err instanceof Error
+              ? err.message
+              : "Error analizando evidencia con Gemini Vision.",
+        });
+        return;
+      } finally {
+        setDescribingEvId(null);
+      }
+    }
+
     const snippet = currentObligation.literal.slice(0, 75).trim();
     await handleUpdateEvidenceMeta(ev.id, {
       label:
@@ -628,10 +723,26 @@ export default function Estacion03TarjetasPage() {
                 <span className="rounded-full border border-emerald-200/80 bg-emerald-50 px-3.5 py-1 text-sm font-bold text-emerald-700">
                   Obligación {String(currentObligation.order).padStart(2, "0")}
                 </span>
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200/70 bg-emerald-50/50 px-3 py-1 text-xs font-medium text-emerald-800">
-                  <Pencil className="h-3 w-3 text-[#39A900]" />
-                  Cláusula contractual (Editable)
-                </span>
+                {isLiteralEditable ? (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setEditableNewObIds((prev) => ({
+                        ...prev,
+                        [currentObligation.id]: false,
+                      }))
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 cursor-pointer"
+                  >
+                    <Check className="h-3 w-3 text-[#39A900]" />
+                    Bloquear como inmutable
+                  </button>
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700">
+                    <Lock className="h-3 w-3 text-[#39A900]" />
+                    Cláusula literal inmutable
+                  </span>
+                )}
               </div>
 
               <div className="flex items-center gap-3">
@@ -648,7 +759,7 @@ export default function Estacion03TarjetasPage() {
                   />
                 </div>
 
-                {obligations.length > 1 && (
+                {obligations.length > 1 && isLiteralEditable && (
                   <button
                     type="button"
                     onClick={() =>
@@ -664,18 +775,25 @@ export default function Estacion03TarjetasPage() {
               </div>
             </div>
 
-            {/* Texto editable de la obligación contractual */}
+            {/* Texto literal de la obligación contractual (solo lectura tras configuración) */}
             <textarea
               rows={3}
+              readOnly={!isLiteralEditable}
               value={currentObligation.literal}
-              onChange={(e) =>
+              onChange={(e) => {
+                if (!isLiteralEditable) return;
                 void handleUpdateObligationLiteral(
                   currentObligation.id,
                   e.target.value
-                )
-              }
+                );
+              }}
               placeholder="Escribe o pega aquí el texto literal de esta obligación contractual..."
-              className="w-full resize-y rounded-2xl border border-slate-200/90 bg-slate-50/70 p-3.5 text-sm leading-relaxed text-slate-800 outline-none transition-all focus:border-[#39A900] focus:bg-white focus:ring-2 focus:ring-[#39A900]/15"
+              className={cn(
+                "w-full resize-y rounded-2xl border p-3.5 text-sm leading-relaxed outline-none transition-all",
+                isLiteralEditable
+                  ? "border-emerald-300 bg-white text-slate-900 focus:border-[#39A900] focus:ring-2 focus:ring-[#39A900]/15"
+                  : "cursor-default border-slate-200/90 bg-slate-50/90 text-slate-700"
+              )}
             />
 
           {currentResponse.executed ? (
@@ -706,7 +824,7 @@ export default function Estacion03TarjetasPage() {
                       type="button"
                       variant="outline"
                       size="sm"
-                      disabled={!prevResponse?.actionsText?.trim()}
+                      disabled={!referenceActionText}
                       onClick={handleReusePrevious}
                       className="h-9 rounded-xl border-slate-200 px-3.5 text-xs text-slate-700"
                     >
@@ -715,6 +833,40 @@ export default function Estacion03TarjetasPage() {
                     </Button>
                   </div>
                 </div>
+
+                {!geminiApiKey && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-violet-200/70 bg-violet-50/60 px-3 py-2 text-[11px] text-violet-900">
+                    <span>
+                      Modo manual activo. Conecta tu API Key gratuita para
+                      redacción inteligente con Gemini 2.5 Flash.
+                    </span>
+                    <button
+                      type="button"
+                      onClick={openAiKeyModal}
+                      className="font-semibold text-[#7C3AED] hover:underline cursor-pointer"
+                    >
+                      Configurar IA gratis
+                    </button>
+                  </div>
+                )}
+
+                {aiFeedback && (
+                  <div
+                    className={cn(
+                      "flex items-start gap-2 rounded-xl border px-3 py-2 text-[11px]",
+                      aiFeedback.type === "error"
+                        ? "border-red-200 bg-red-50 text-red-700"
+                        : "border-violet-200 bg-violet-50 text-violet-900"
+                    )}
+                  >
+                    {aiFeedback.type === "error" ? (
+                      <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                    ) : (
+                      <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#7C3AED]" />
+                    )}
+                    <span>{aiFeedback.message}</span>
+                  </div>
+                )}
 
                 <Textarea
                   rows={5}
@@ -885,13 +1037,22 @@ export default function Estacion03TarjetasPage() {
                                 <Button
                                   type="button"
                                   size="icon"
+                                  disabled={describingEvId === ev.id}
                                   onClick={() =>
                                     void handleAutoDescribeEvidence(ev, idx)
                                   }
                                   className="h-9 w-9 shrink-0 rounded-xl bg-[#7C3AED] text-white hover:bg-[#6D28D9]"
-                                  title="Autocompletar metadatos con IA"
+                                  title={
+                                    geminiApiKey
+                                      ? "Analizar captura con Gemini 2.5 Flash"
+                                      : "Autocompletar metadatos"
+                                  }
                                 >
-                                  <Sparkles className="h-3.5 w-3.5" />
+                                  {describingEvId === ev.id ? (
+                                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                  ) : (
+                                    <Sparkles className="h-3.5 w-3.5" />
+                                  )}
                                 </Button>
                               </div>
                             </div>

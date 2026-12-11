@@ -5,6 +5,7 @@ import { Upload, CheckCircle2, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
+import { useBlobUrl } from "@/hooks/use-blob-url";
 
 interface SignatureUploadProps {
   currentSignature: Blob | null;
@@ -107,17 +108,7 @@ export function SignatureUpload({
   const [removeBg, setRemoveBg] = React.useState(true);
   const [isProcessing, setIsProcessing] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
-  const [previewUrl, setPreviewUrl] = React.useState<string | null>(null);
-
-  React.useEffect(() => {
-    if (!currentSignature) {
-      setPreviewUrl(null);
-      return;
-    }
-    const url = URL.createObjectURL(currentSignature);
-    setPreviewUrl(url);
-    return () => URL.revokeObjectURL(url);
-  }, [currentSignature]);
+  const previewUrl = useBlobUrl(currentSignature);
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];

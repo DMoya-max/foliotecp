@@ -2,13 +2,14 @@
 
 import * as React from "react";
 import { useWizard } from "@/hooks/use-wizard";
+import { useBlobUrl } from "@/hooks/use-blob-url";
 import { StationEyebrow, StatusPill } from "@/components/atoms";
 import {
   ImportReportCard,
   ContractualDataCard,
   LiveSignatureCard,
 } from "@/components/organisms";
-import type { Obligation, ParsedPreviousReport } from "@/types";
+import type { Obligation, ParsedPreviousReport, UserProfile } from "@/types";
 
 const DEMO_OBLIGATIONS: Obligation[] = [
   {
@@ -66,82 +67,87 @@ const DEFAULT_CONTRACT_OBJECT =
 export default function Estacion01PerfilPage() {
   const { profile, upsertProfile, isLoading } = useWizard();
 
-  const [fullName, setFullName] = React.useState("");
-  const [documentId, setDocumentId] = React.useState("");
-  const [documentIssuePlace, setDocumentIssuePlace] = React.useState("");
-  const [city, setCity] = React.useState("");
-  const [contractNumber, setContractNumber] = React.useState("");
+  if (isLoading) {
+    return (
+      <div className="py-16 text-center text-sm text-slate-500">
+        Cargando perfil local desde IndexedDB...
+      </div>
+    );
+  }
+
+  return (
+    <Estacion01PerfilForm
+      key="perfil-form-mounted"
+      profile={profile}
+      upsertProfile={upsertProfile}
+    />
+  );
+}
+
+function Estacion01PerfilForm({
+  profile,
+  upsertProfile,
+}: {
+  profile: UserProfile | null;
+  upsertProfile: (
+    data: Omit<UserProfile, "id" | "updatedAt">
+  ) => Promise<UserProfile>;
+}) {
+  const [fullName, setFullName] = React.useState(
+    () => profile?.fullName ?? "Julián Londoño Restrepo"
+  );
+  const [documentId, setDocumentId] = React.useState(
+    () => profile?.documentId ?? "1.037.654.210"
+  );
+  const [documentIssuePlace, setDocumentIssuePlace] = React.useState(
+    () => profile?.documentIssuePlace || "Andes (Antioquia)"
+  );
+  const [city, setCity] = React.useState(() => profile?.city || "Medellín");
+  const [contractNumber, setContractNumber] = React.useState(
+    () => profile?.contractNumber ?? "CO1.PCCNTR.9176625"
+  );
   const [contractYear, setContractYear] = React.useState<number>(
-    new Date().getFullYear()
+    () => profile?.contractYear || 2026
   );
-  const [trainingCenter, setTrainingCenter] = React.useState("");
-  const [supervisorName, setSupervisorName] = React.useState("");
-  const [supervisorRole, setSupervisorRole] = React.useState("");
-  const [paymentTermsText, setPaymentTermsText] = React.useState("");
-  const [contractTermText, setContractTermText] = React.useState("");
-  const [contractObject, setContractObject] = React.useState("");
-  const [obligations, setObligations] = React.useState<Obligation[]>([]);
-  const [sourceFileName, setSourceFileName] = React.useState<string | null>(
-    null
+  const [trainingCenter, setTrainingCenter] = React.useState(
+    () => profile?.trainingCenter ?? "Centro de Servicios y Gestión Empresarial"
   );
-  const [signatureBlob, setSignatureBlob] = React.useState<Blob | null>(null);
-  const [signaturePreviewUrl, setSignaturePreviewUrl] = React.useState<
-    string | null
-  >(null);
+  const [supervisorName, setSupervisorName] = React.useState(
+    () => profile?.supervisorName ?? "Ing. Carlos Alberto Mejía Ospina"
+  );
+  const [supervisorRole, setSupervisorRole] = React.useState(
+    () =>
+      profile?.supervisorRole || "Profesional G10 – Dinamizador Tecnoparque"
+  );
+  const [paymentTermsText, setPaymentTermsText] = React.useState(
+    () => profile?.paymentTermsText || DEFAULT_PAYMENT_TERMS
+  );
+  const [contractTermText, setContractTermText] = React.useState(
+    () => profile?.contractTermText || DEFAULT_CONTRACT_TERM
+  );
+  const [contractObject, setContractObject] = React.useState(
+    () => profile?.contractObject || DEFAULT_CONTRACT_OBJECT
+  );
+  const [obligations, setObligations] = React.useState<Obligation[]>(() =>
+    profile ? [...profile.obligations] : DEMO_OBLIGATIONS
+  );
+  const [obligationsLocked, setObligationsLocked] = React.useState(() =>
+    Boolean(profile?.obligationsLocked)
+  );
+  const [referenceActions, setReferenceActions] = React.useState<
+    Record<number, string> | undefined
+  >(() => profile?.referenceActions);
+  const [sourceFileName, setSourceFileName] = React.useState<string | null>(() =>
+    profile
+      ? profile.sourceFileName ?? null
+      : "Informe_Octubre_2026_GCCON-F-087.docx"
+  );
+  const [signatureBlob, setSignatureBlob] = React.useState<Blob | null>(
+    () => profile?.signatureBlob ?? null
+  );
+  const signaturePreviewUrl = useBlobUrl(signatureBlob);
   const [isParsing, setIsParsing] = React.useState(false);
   const [savedFeedback, setSavedFeedback] = React.useState<string | null>(null);
-
-  const hydratedRef = React.useRef(false);
-
-  React.useEffect(() => {
-    if (isLoading || hydratedRef.current) return;
-    hydratedRef.current = true;
-
-    if (profile) {
-      setFullName(profile.fullName);
-      setDocumentId(profile.documentId);
-      setDocumentIssuePlace(profile.documentIssuePlace || "Andes (Antioquia)");
-      setCity(profile.city || "Medellín");
-      setContractNumber(profile.contractNumber);
-      setContractYear(profile.contractYear || new Date().getFullYear());
-      setTrainingCenter(profile.trainingCenter);
-      setSupervisorName(profile.supervisorName);
-      setSupervisorRole(
-        profile.supervisorRole || "Profesional G10 – Dinamizador Tecnoparque"
-      );
-      setPaymentTermsText(profile.paymentTermsText || DEFAULT_PAYMENT_TERMS);
-      setContractTermText(profile.contractTermText || DEFAULT_CONTRACT_TERM);
-      setContractObject(profile.contractObject || DEFAULT_CONTRACT_OBJECT);
-      setObligations([...profile.obligations]);
-      setSourceFileName(profile.sourceFileName ?? null);
-      setSignatureBlob(profile.signatureBlob);
-    } else {
-      setFullName("Julián Londoño Restrepo");
-      setDocumentId("1.037.654.210");
-      setDocumentIssuePlace("Andes (Antioquia)");
-      setCity("Medellín");
-      setContractNumber("CO1.PCCNTR.9176625");
-      setContractYear(2026);
-      setTrainingCenter("Centro de Servicios y Gestión Empresarial");
-      setSupervisorName("Ing. Carlos Alberto Mejía Ospina");
-      setSupervisorRole("Profesional G10 – Dinamizador Tecnoparque");
-      setPaymentTermsText(DEFAULT_PAYMENT_TERMS);
-      setContractTermText(DEFAULT_CONTRACT_TERM);
-      setContractObject(DEFAULT_CONTRACT_OBJECT);
-      setObligations(DEMO_OBLIGATIONS);
-      setSourceFileName("Informe_Octubre_2026_GCCON-F-087.docx");
-    }
-  }, [isLoading, profile]);
-
-  React.useEffect(() => {
-    if (!signatureBlob) {
-      setSignaturePreviewUrl(null);
-      return;
-    }
-    const url = URL.createObjectURL(signatureBlob);
-    setSignaturePreviewUrl(url);
-    return () => URL.revokeObjectURL(url);
-  }, [signatureBlob]);
 
   const persistProfile = React.useCallback(
     async (overrides?: {
@@ -158,6 +164,8 @@ export default function Estacion01PerfilPage() {
       contractTermText?: string;
       contractObject?: string;
       obligations?: Obligation[];
+      obligationsLocked?: boolean;
+      referenceActions?: Record<number, string>;
       sourceFileName?: string | null;
       signatureBlob?: Blob | null;
     }) => {
@@ -176,6 +184,10 @@ export default function Estacion01PerfilPage() {
       const nextTerm = overrides?.contractTermText ?? contractTermText;
       const nextObject = overrides?.contractObject ?? contractObject;
       const nextObligations = overrides?.obligations ?? obligations;
+      const nextLocked =
+        overrides?.obligationsLocked ?? obligationsLocked;
+      const nextRefActions =
+        overrides?.referenceActions ?? referenceActions;
       const nextSource =
         overrides?.sourceFileName !== undefined
           ? overrides.sourceFileName
@@ -202,6 +214,9 @@ export default function Estacion01PerfilPage() {
           nextSupRole.trim() || "Supervisor de Contrato SENA",
         obligations:
           nextObligations.length > 0 ? nextObligations : DEMO_OBLIGATIONS,
+        obligationsLocked: nextLocked,
+        referenceActions: nextRefActions,
+        geminiApiKey: profile?.geminiApiKey,
         sourceFileName: nextSource,
         signatureBlob: nextSig,
         signatureUpdatedAt: nextSig ? new Date().toISOString() : null,
@@ -221,6 +236,8 @@ export default function Estacion01PerfilPage() {
       contractTermText,
       contractObject,
       obligations,
+      obligationsLocked,
+      referenceActions,
       sourceFileName,
       signatureBlob,
       profile,
@@ -229,7 +246,6 @@ export default function Estacion01PerfilPage() {
   );
 
   React.useEffect(() => {
-    if (!hydratedRef.current) return;
     const timer = setTimeout(() => {
       void persistProfile();
     }, 250);
@@ -251,35 +267,50 @@ export default function Estacion01PerfilPage() {
   ]);
 
   const handleImportFile = async (file: File) => {
+    if (file.name.toLowerCase().endsWith(".pdf")) {
+      setSavedFeedback(
+        "La extracción automática opera sobre informes .docx (GCCON-F-087 V3)."
+      );
+      return;
+    }
+
     setIsParsing(true);
     setSavedFeedback(null);
     try {
       const fd = new FormData();
       fd.append("file", file);
-      const res = await fetch("/api/parser", { method: "POST", body: fd });
+      const res = await fetch("/api/parse-docx", { method: "POST", body: fd });
       const data = (await res.json()) as {
         parsed?: ParsedPreviousReport;
+        error?: string;
       };
 
+      if (!res.ok || !data.parsed) {
+        setSavedFeedback(
+          data.error || "No se pudo analizar el archivo .docx."
+        );
+        return;
+      }
+
       const parsed = data.parsed;
-      const nextName = parsed?.fullName || fullName;
-      const nextDoc = parsed?.documentId || documentId;
-      const nextIssuePlace = parsed?.documentIssuePlace || documentIssuePlace;
-      const nextCity = parsed?.city || city;
-      const nextContract = parsed?.contractNumber || contractNumber;
-      const nextContractYear = parsed?.contractYear || contractYear;
-      const nextCenter = parsed?.trainingCenter || trainingCenter;
-      const nextSup = parsed?.supervisorName || supervisorName;
-      const nextSupRole = parsed?.supervisorRole || supervisorRole;
-      const nextPaymentTerms = parsed?.paymentTermsText || paymentTermsText;
-      const nextTerm = parsed?.contractTermText || contractTermText;
-      const nextObject = parsed?.contractObject || contractObject;
+      const nextName = parsed.fullName || fullName;
+      const nextDoc = parsed.documentId || documentId;
+      const nextIssuePlace = parsed.documentIssuePlace || documentIssuePlace;
+      const nextCity = parsed.city || city;
+      const nextContract = parsed.contractNumber || contractNumber;
+      const nextContractYear = parsed.contractYear || contractYear;
+      const nextCenter = parsed.trainingCenter || trainingCenter;
+      const nextSup = parsed.supervisorName || supervisorName;
+      const nextSupRole = parsed.supervisorRole || supervisorRole;
+      const nextPaymentTerms = parsed.paymentTermsText || paymentTermsText;
+      const nextTerm = parsed.contractTermText || contractTermText;
+      const nextObject = parsed.contractObject || contractObject;
+      const extractedObs = parsed.obligations?.length ? parsed.obligations : null;
       const nextObs =
-        parsed?.obligations && parsed.obligations.length > 0
-          ? parsed.obligations
-          : obligations.length > 0
-          ? obligations
-          : DEMO_OBLIGATIONS;
+        extractedObs ??
+        (obligations.length > 0 ? obligations : DEMO_OBLIGATIONS);
+      const nextLocked = Boolean(extractedObs);
+      const nextRefActions = parsed.referenceActions ?? referenceActions;
 
       setFullName(nextName);
       setDocumentId(nextDoc);
@@ -294,6 +325,8 @@ export default function Estacion01PerfilPage() {
       setContractTermText(nextTerm);
       setContractObject(nextObject);
       setObligations(nextObs);
+      setObligationsLocked(nextLocked);
+      setReferenceActions(nextRefActions);
       setSourceFileName(file.name);
 
       await persistProfile({
@@ -310,10 +343,12 @@ export default function Estacion01PerfilPage() {
         contractTermText: nextTerm,
         contractObject: nextObject,
         obligations: nextObs,
+        obligationsLocked: nextLocked,
+        referenceActions: nextRefActions,
         sourceFileName: file.name,
       });
       setSavedFeedback(
-        `${nextObs.length} obligaciones y datos del oficio sincronizados.`
+        `${nextObs.length} obligaciones bloqueadas como inmutables y datos del oficio sincronizados.`
       );
     } finally {
       setIsParsing(false);

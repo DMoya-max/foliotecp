@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 
+export const runtime = "nodejs";
+
 interface NormalizePayload {
   action: "normalize";
   draftText: string;
@@ -149,7 +151,8 @@ export async function POST(request: Request) {
       { error: "Acción no soportada." },
       { status: 400 }
     );
-  } catch {
+  } catch (error) {
+    console.error("[/api/ai] Error procesando solicitud:", error);
     return NextResponse.json(
       { error: "No se pudo procesar la solicitud de asistencia." },
       { status: 500 }

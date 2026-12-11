@@ -11,6 +11,8 @@ import {
   AlignmentType,
 } from "docx";
 
+export const runtime = "nodejs";
+
 interface ExportFallbackPayload {
   title: string;
   contractorName: string;
@@ -114,7 +116,8 @@ export async function POST(request: Request) {
           'attachment; filename="GCCON-F-087-V3-Informe.docx"',
       },
     });
-  } catch {
+  } catch (error) {
+    console.error("[/api/export] Error generando documento:", error);
     return NextResponse.json(
       { error: "Error generando el documento de respaldo." },
       { status: 500 }
