@@ -9,7 +9,7 @@ import type {
   UserProfile,
 } from "@/types";
 
-export const GEMINI_MODEL = "gemini-2.5-flash";
+export const GEMINI_MODEL = "gemini-3.5-flash-lite";
 
 function createClient(apiKey: string): GoogleGenAI {
   const cleanKey = apiKey.trim();

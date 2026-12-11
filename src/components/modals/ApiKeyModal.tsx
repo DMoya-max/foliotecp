@@ -100,7 +100,7 @@ function ApiKeyModalBody({
             variant={currentApiKey ? "sena" : "outline"}
             className="font-mono text-[10px]"
           >
-            {currentApiKey ? "Gemini 2.5 Flash Activo" : "Opcional (BYOK)"}
+            {currentApiKey ? "Gemini 3.5 Flash Lite Activo" : "Opcional (BYOK)"}
           </Badge>
         </div>
         <DialogDescription>
@@ -144,7 +144,7 @@ function ApiKeyModalBody({
             <p className="text-slate-500">
               Pulsa <strong>&ldquo;Create API Key&rdquo;</strong> (no requiere
               tarjeta para el nivel gratuito de{" "}
-              <code className="font-mono text-[11px]">gemini-2.5-flash</code>).
+              <code className="font-mono text-[11px]">gemini-3.5-flash-lite</code>).
             </p>
           </div>
         </li>
