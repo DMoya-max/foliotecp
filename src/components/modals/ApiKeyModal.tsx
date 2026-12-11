@@ -222,7 +222,7 @@ function ApiKeyModalBody({
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-          <div className="flex items-center gap-2">
+          <div className="flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto">
             {currentApiKey && (
               <Button
                 type="button"
@@ -238,7 +238,7 @@ function ApiKeyModalBody({
             )}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto">
             <Button
               type="button"
               variant="outline"

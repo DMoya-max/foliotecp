@@ -69,9 +69,42 @@ export function SignaturePad({
   onClearSaved,
 }: SignaturePadProps) {
   const sigRef = React.useRef<SignatureCanvas | null>(null);
+  const containerRef = React.useRef<HTMLDivElement | null>(null);
+  const [canvasSize, setCanvasSize] = React.useState({ width: 560, height: 176 });
   const [hasStrokes, setHasStrokes] = React.useState(false);
   const previewUrl = useBlobUrl(currentSignature);
   const [feedback, setFeedback] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+
+    const syncSize = () => {
+      const nextWidth = Math.max(240, Math.round(el.clientWidth));
+      const nextHeight = Math.max(140, Math.round(el.clientHeight || 176));
+      setCanvasSize((prev) =>
+        prev.width === nextWidth && prev.height === nextHeight
+          ? prev
+          : { width: nextWidth, height: nextHeight }
+      );
+    };
+
+    syncSize();
+
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      const pad = sigRef.current;
+      const savedData = pad && !pad.isEmpty() ? pad.toData() : null;
+      syncSize();
+      if (savedData && savedData.length > 0) {
+        requestAnimationFrame(() => {
+          sigRef.current?.fromData(savedData);
+        });
+      }
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   const handleClearCanvas = () => {
     sigRef.current?.clear();
@@ -111,9 +144,13 @@ export function SignaturePad({
           <span>Auto-recorte PNG transparente</span>
         </div>
 
-        <div className="relative overflow-hidden rounded-lg bg-slate-50/70">
+        <div
+          ref={containerRef}
+          className="relative h-44 w-full overflow-hidden rounded-lg bg-slate-50/70"
+        >
           <SignatureCanvas
             ref={sigRef}
+            clearOnResize={false}
             penColor="#0F172A"
             minWidth={1.4}
             maxWidth={2.8}
@@ -122,10 +159,10 @@ export function SignaturePad({
               setFeedback(null);
             }}
             canvasProps={{
-              width: 560,
-              height: 180,
+              width: canvasSize.width,
+              height: canvasSize.height,
               className:
-                "w-full h-44 touch-none cursor-crosshair bg-transparent",
+                "w-full h-full touch-none cursor-crosshair bg-transparent",
               "aria-label": "Lienzo de firma digital",
             }}
           />

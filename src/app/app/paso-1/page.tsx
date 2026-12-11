@@ -491,12 +491,12 @@ function Estacion01PerfilForm({
   return (
     <div>
       {/* Cabecera de Estación 01 */}
-      <div className="mb-4 flex items-end justify-between gap-4">
+      <div className="mb-4 flex flex-col items-start justify-between gap-2 sm:flex-row sm:items-end sm:gap-4">
         <div>
           <StationEyebrow accent="sena">
             ESTACIÓN 01 • IDENTIDAD CONTRACTUAL
           </StationEyebrow>
-          <h1 className="mt-0.5 text-[22px] font-bold tracking-tight text-slate-900">
+          <h1 className="mt-0.5 text-xl font-bold tracking-tight text-slate-900 sm:text-[22px]">
             Perfil Personal y Lienzo de Firma Vivo
           </h1>
         </div>

@@ -16,7 +16,7 @@ export function SignaturePreviewBadge({
     <Link
       href={href}
       title="Editar perfil contractual y firma"
-      className="flex h-9 min-w-[68px] items-center justify-center overflow-hidden rounded-xl border border-slate-200/90 bg-slate-50/90 px-2.5 transition hover:border-emerald-200 hover:bg-emerald-50/50"
+      className="flex h-8 min-w-[52px] shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200/90 bg-slate-50/90 px-2 transition hover:border-emerald-200 hover:bg-emerald-50/50 sm:h-9 sm:min-w-[68px] sm:px-2.5"
     >
       {signatureUrl ? (
         // eslint-disable-next-line @next/next/no-img-element

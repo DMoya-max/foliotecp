@@ -161,7 +161,7 @@ export function ImportReportCard({
           </div>
         </div>
 
-        <div className="shrink-0" onClick={(e) => e.stopPropagation()}>
+        <div className="w-full shrink-0 sm:w-auto" onClick={(e) => e.stopPropagation()}>
           <input
             ref={fileInputRef}
             type="file"
@@ -174,6 +174,7 @@ export function ImportReportCard({
             variant="ai"
             disabled={isParsing}
             onClick={() => fileInputRef.current?.click()}
+            className="min-h-[44px] w-full justify-center sm:min-h-0 sm:w-auto"
           >
             {isParsing ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />

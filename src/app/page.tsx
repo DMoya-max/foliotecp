@@ -119,30 +119,32 @@ export default function HomePage() {
         hasGeminiKey={Boolean(geminiApiKey)}
         onOpenAiConfig={() => setAiModalOpen(true)}
       >
-        <div className="grid items-center gap-10 lg:grid-cols-12">
-          <div className="space-y-6 lg:col-span-7">
-            <div className="inline-flex items-center gap-2 rounded-full border border-emerald-200/90 bg-white/90 px-3.5 py-1.5 text-xs font-semibold text-[#2E8700] shadow-2xs backdrop-blur-sm">
-              <ShieldCheck className="h-4 w-4 text-[#39A900]" />
-              100% Local en tu Navegador · Cumplimiento Ley 1581 de 2012
+        <div className="grid items-center gap-8 lg:grid-cols-12 lg:gap-10">
+          <div className="space-y-5 sm:space-y-6 lg:col-span-7">
+            <div className="inline-flex items-center gap-2 rounded-full border border-emerald-200/90 bg-white/90 px-3 py-1.5 text-[11px] font-semibold text-[#2E8700] shadow-2xs backdrop-blur-sm sm:px-3.5 sm:text-xs">
+              <ShieldCheck className="h-4 w-4 shrink-0 text-[#39A900]" />
+              <span>
+                100% Local en tu Navegador · Cumplimiento Ley 1581 de 2012
+              </span>
             </div>
 
-            <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 sm:text-5xl sm:leading-tight">
+            <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 sm:text-5xl sm:leading-tight lg:text-6xl">
               Genera tu informe{" "}
               <span className="text-[#39A900]">Contractual</span> sin pelear con
               tablas en Word
             </h1>
 
-            <p className="max-w-2xl text-base leading-relaxed text-slate-600 sm:text-lg">
+            <p className="max-w-2xl text-sm leading-relaxed text-slate-600 sm:text-lg">
               Diligencia tus obligaciones por tarjetas, redacta acciones con
               ayuda de IA, adjunta evidencias visuales y exporta el formato
               oficial del SENA listo para entregar sin desconfigurar márgenes ni
               tablas.
             </p>
 
-            <div className="flex flex-wrap items-center gap-3 pt-2">
+            <div className="flex flex-col items-stretch gap-3 pt-2 sm:flex-row sm:flex-wrap sm:items-center">
               <Link
                 href="/app/paso-1"
-                className="inline-flex items-center gap-2 rounded-xl bg-[#39A900] px-6 py-3.5 text-sm font-semibold text-white shadow-[0_6px_20px_rgba(57,169,0,0.3)] transition hover:bg-[#2E8700]"
+                className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[#39A900] px-6 py-3.5 text-sm font-semibold text-white shadow-[0_6px_20px_rgba(57,169,0,0.3)] transition hover:bg-[#2E8700] sm:w-auto"
               >
                 {hasSavedProfile
                   ? "Ir al Perfil Contractual"
@@ -151,7 +153,7 @@ export default function HomePage() {
               </Link>
               <Link
                 href="/historial"
-                className="inline-flex items-center gap-2 rounded-xl border border-white bg-white/90 px-5 py-3.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200/90 shadow-xs backdrop-blur-md transition hover:bg-white"
+                className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-white bg-white/90 px-5 py-3.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200/90 shadow-xs backdrop-blur-md transition hover:bg-white sm:w-auto"
               >
                 <History className="h-4 w-4 text-slate-500" />
                 Ver Borradores Guardados
@@ -161,7 +163,7 @@ export default function HomePage() {
             {/* Acceso rápido automático solo si el usuario ya guardó datos reales en IndexedDB */}
             {!isLoading && (hasSavedProfile || hasSavedReportContent) && (
               <div className="rounded-2xl border border-emerald-200/80 bg-white/85 p-4 shadow-xs backdrop-blur-md">
-                <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-col justify-between gap-3 sm:flex-row sm:flex-wrap sm:items-center">
                   <div>
                     <p className="text-xs font-bold text-slate-900">
                       Sesión local detectada en IndexedDB (sin registro)
@@ -173,11 +175,11 @@ export default function HomePage() {
                       {latestLabel || "Perfil listo para iniciar nuevo periodo"}
                     </p>
                   </div>
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
                     <button
                       type="button"
                       onClick={handleContinueLatest}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-[#2E8700] border border-emerald-200 transition hover:bg-emerald-100 cursor-pointer"
+                      className="inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-[#2E8700] transition hover:bg-emerald-100 cursor-pointer sm:w-auto"
                     >
                       <Play className="h-3.5 w-3.5" />
                       Continuar último periodo
@@ -187,7 +189,7 @@ export default function HomePage() {
                         type="button"
                         disabled={isCloning}
                         onClick={() => void handleCloneLatest()}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
+                        className="inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 cursor-pointer sm:w-auto"
                       >
                         <CopyPlus className="h-3.5 w-3.5 text-[#39A900]" />
                         {isCloning ? "Clonando..." : "Clonar mes siguiente"}
@@ -200,11 +202,11 @@ export default function HomePage() {
           </div>
 
           <div className="lg:col-span-5">
-            <GlassCard as="div" className="p-7">
+            <GlassCard as="div" className="p-5 sm:p-7">
               <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
                 Garantías del Formato Oficial
               </h2>
-              <ul className="mt-5 space-y-5">
+              <ul className="mt-5 grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-1">
                 <li className="flex items-start gap-3.5">
                   <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-emerald-200/80 bg-emerald-50 text-[#2E8700]">
                     <Lock className="h-4 w-4" />

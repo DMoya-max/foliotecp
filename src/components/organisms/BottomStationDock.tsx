@@ -8,13 +8,38 @@ import type { WizardStep } from "@/types";
 const DOCK_STATIONS: Array<{
   step: WizardStep;
   code: string;
+  shortLabel: string;
   label: string;
   href: string;
 }> = [
-  { step: 1, code: "01", label: "Perfil y Firma", href: "/app/paso-1" },
-  { step: 2, code: "02", label: "Periodo", href: "/app/paso-2" },
-  { step: 3, code: "03", label: "Tarjetas y Evidencias", href: "/app/paso-3" },
-  { step: 4, code: "04", label: "Vista Previa SENA", href: "/app/paso-4" },
+  {
+    step: 1,
+    code: "01",
+    shortLabel: "Perfil",
+    label: "Perfil y Firma",
+    href: "/app/paso-1",
+  },
+  {
+    step: 2,
+    code: "02",
+    shortLabel: "Periodo",
+    label: "Periodo",
+    href: "/app/paso-2",
+  },
+  {
+    step: 3,
+    code: "03",
+    shortLabel: "Evidencias",
+    label: "Tarjetas y Evidencias",
+    href: "/app/paso-3",
+  },
+  {
+    step: 4,
+    code: "04",
+    shortLabel: "Vista Previa",
+    label: "Vista Previa SENA",
+    href: "/app/paso-4",
+  },
 ];
 
 export interface BottomStationDockProps {
@@ -26,6 +51,15 @@ export function BottomStationDock({
 }: BottomStationDockProps) {
   const [isHovering, setIsHovering] = React.useState(false);
   const dockRef = React.useRef<HTMLElement | null>(null);
+  const activeItemRef = React.useRef<HTMLAnchorElement | null>(null);
+
+  React.useEffect(() => {
+    activeItemRef.current?.scrollIntoView({
+      behavior: "smooth",
+      inline: "center",
+      block: "nearest",
+    });
+  }, [currentStep]);
 
   const handleMouseMove = (e: React.MouseEvent<HTMLElement>) => {
     const el = dockRef.current;
@@ -53,7 +87,7 @@ export function BottomStationDock({
   };
 
   return (
-    <div className="no-print fixed bottom-6 left-1/2 z-50 w-[92%] max-w-[920px] -translate-x-1/2">
+    <div className="no-print fixed bottom-3 left-1/2 z-50 w-[95%] max-w-[920px] -translate-x-1/2 sm:bottom-6 sm:w-[92%]">
       <nav
         ref={dockRef}
         aria-label="Navegación de estaciones FolioTec"
@@ -75,7 +109,7 @@ export function BottomStationDock({
               : "0 14px 36px rgba(57, 169, 0, 0.14), 0 8px 20px rgba(15, 23, 42, 0.08), inset 0 1px 1px rgba(255, 255, 255, 0.95)",
           } as React.CSSProperties
         }
-        className="relative grid grid-cols-4 gap-2 overflow-hidden rounded-full border border-white/90 bg-gradient-to-br from-[#EAF7E6]/85 via-white/80 to-[#E6F6E0]/80 p-2 ring-1 ring-[#39A900]/30 backdrop-blur-xl transition-[transform,box-shadow,border-color] duration-200 ease-out hover:ring-[#39A900]/50"
+        className="no-scrollbar relative flex items-center gap-1.5 overflow-x-auto rounded-full border border-white/90 bg-gradient-to-br from-[#EAF7E6]/85 via-white/80 to-[#E6F6E0]/80 p-1.5 ring-1 ring-[#39A900]/30 backdrop-blur-xl transition-[transform,box-shadow,border-color] duration-200 ease-out hover:ring-[#39A900]/50 md:grid md:grid-cols-4 md:gap-2 md:overflow-hidden md:p-2"
       >
         {/* Sombra/brillo líquido verde-cristal que sigue el cursor */}
         <div
@@ -93,9 +127,10 @@ export function BottomStationDock({
           return (
             <Link
               key={station.step}
+              ref={isActive ? activeItemRef : undefined}
               href={station.href}
               className={cn(
-                "relative z-10 flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-full px-5 py-2.5 text-sm font-medium transition-all",
+                "relative z-10 flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3 py-2 text-xs font-medium transition-all sm:px-4 sm:text-sm md:w-full md:gap-2 md:px-5 md:py-2.5",
                 isActive
                   ? "border border-[#2E8700]/40 bg-[#39A900] font-semibold text-white shadow-[0_6px_18px_rgba(57,169,0,0.38),inset_0_1px_0_rgba(255,255,255,0.28)]"
                   : "border border-transparent text-slate-700 hover:bg-white/70 hover:text-slate-950"
@@ -103,13 +138,14 @@ export function BottomStationDock({
             >
               <span
                 className={cn(
-                  "font-mono text-xs",
+                  "font-mono text-[11px] sm:text-xs",
                   isActive ? "font-bold text-white/90" : "text-slate-500"
                 )}
               >
                 {station.code}
               </span>
-              <span>{station.label}</span>
+              <span className="md:hidden">{station.shortLabel}</span>
+              <span className="hidden md:inline">{station.label}</span>
             </Link>
           );
         })}

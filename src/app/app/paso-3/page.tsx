@@ -901,11 +901,11 @@ export default function Estacion03TarjetasPage() {
   );
 
   return (
-    <div className="flex flex-col gap-4 overflow-hidden lg:h-[calc(100vh-208px)]">
+    <div className="flex h-auto flex-col gap-4 overflow-visible lg:h-[calc(100vh-208px)] lg:overflow-hidden">
       {/* Barra de Navegación Rápida de Obligaciones (ÓRBITA fija arriba) */}
-      <div className="flex shrink-0 items-center justify-between gap-4 rounded-full border border-slate-200/90 bg-white/95 px-6 py-3 shadow-[0_4px_20px_rgba(15,23,42,0.05)] backdrop-blur-md">
-        <div className="flex min-w-0 items-center gap-2.5 overflow-x-auto py-0.5">
-          <span className="shrink-0 font-mono text-xs font-bold uppercase tracking-widest text-slate-400">
+      <div className="flex shrink-0 items-center justify-between gap-2 rounded-2xl border border-slate-200/90 bg-white/95 px-3 py-2.5 shadow-[0_4px_20px_rgba(15,23,42,0.05)] backdrop-blur-md sm:gap-4 sm:rounded-full sm:px-6 sm:py-3">
+        <div className="no-scrollbar flex min-w-0 flex-1 items-center gap-2 overflow-x-auto py-0.5 touch-pan-x sm:gap-2.5">
+          <span className="shrink-0 font-mono text-[11px] font-bold uppercase tracking-widest text-slate-400 sm:text-xs">
             ÓRBITA:
           </span>
           {obligations.map((ob, idx) => {
@@ -928,22 +928,22 @@ export default function Estacion03TarjetasPage() {
             onClick={() => void handleAddObligation()}
             title="Agregar nueva obligación"
             aria-label="Agregar nueva obligación"
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-dashed border-slate-300 text-xs font-bold text-slate-500 transition hover:border-[#39A900] hover:bg-emerald-50 hover:text-[#39A900] cursor-pointer"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-dashed border-slate-300 text-xs font-bold text-slate-500 transition hover:border-[#39A900] hover:bg-emerald-50 hover:text-[#39A900] cursor-pointer sm:h-7 sm:w-7"
           >
             +
           </button>
         </div>
 
-        <span className="shrink-0 font-mono text-xs font-semibold text-slate-600">
+        <span className="shrink-0 font-mono text-[11px] font-semibold text-slate-600 sm:text-xs">
           {completedCount} / {obligations.length} Listas
         </span>
       </div>
 
-      {/* Layout Principal de 2 Columnas con misma altura: Izquierda con scroll interno + Derecha fija */}
-      <div className="grid min-h-0 flex-1 grid-cols-1 items-stretch gap-6 overflow-hidden lg:grid-cols-12">
-        {/* Columna Izquierda (7 cols): Visor con scroll interno ÚNICO para las Obligaciones y Evidencias */}
-        <div className="min-h-0 h-full overflow-y-auto rounded-3xl border border-white bg-slate-200/45 p-4 ring-1 ring-slate-200/80 shadow-inner scroll-smooth sm:p-5 lg:col-span-7 [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-slate-300/90 hover:[&::-webkit-scrollbar-thumb]:bg-slate-400">
-          <section className="spatial-card space-y-6 p-6 lg:p-7">
+      {/* Layout Principal de 2 Columnas: Apilado en móvil/tablet, fija con scroll interno en escritorio (lg:) */}
+      <div className="grid grid-cols-1 items-stretch gap-6 overflow-visible lg:min-h-0 lg:flex-1 lg:grid-cols-12 lg:overflow-hidden">
+        {/* Columna Izquierda (7 cols): Visor con scroll interno ÚNICO en escritorio */}
+        <div className="h-auto w-full min-w-0 overflow-visible rounded-3xl border border-white bg-slate-200/45 p-3 ring-1 ring-slate-200/80 shadow-inner scroll-smooth sm:p-5 lg:col-span-7 lg:h-full lg:min-h-0 lg:overflow-y-auto [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-slate-300/90 hover:[&::-webkit-scrollbar-thumb]:bg-slate-400">
+          <section className="spatial-card space-y-5 p-4 sm:space-y-6 sm:p-6 lg:p-7">
             {/* Cabecera */}
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2.5">
@@ -1443,9 +1443,9 @@ export default function Estacion03TarjetasPage() {
           </section>
         </div>
 
-        {/* Columna Derecha (5 cols): Panel "Live Peek • Oficial" fijo y a la misma altura */}
-        <aside className="flex h-full min-h-0 flex-col justify-between gap-4 overflow-hidden lg:col-span-5">
-          <div className="spatial-card flex min-h-0 flex-1 flex-col gap-4 overflow-hidden p-6">
+        {/* Columna Derecha (5 cols): Panel "Live Peek • Oficial" debajo en móvil/tablet y fijo en escritorio */}
+        <aside className="flex h-auto w-full min-w-0 flex-col justify-between gap-4 overflow-visible lg:col-span-5 lg:h-full lg:min-h-0 lg:overflow-hidden">
+          <div className="spatial-card flex flex-col gap-4 overflow-visible p-4 sm:p-6 lg:min-h-0 lg:flex-1 lg:overflow-hidden">
             <div className="flex shrink-0 items-center justify-between border-b border-slate-100 pb-3">
               <span className="inline-flex items-center gap-2 text-sm font-bold text-slate-900">
                 <span className="h-2.5 w-2.5 rounded-full bg-[#39A900]" />
@@ -1455,7 +1455,7 @@ export default function Estacion03TarjetasPage() {
             </div>
 
             {/* Mini hoja oficial GCCON-F-087 V3 */}
-            <div className="min-h-0 flex-1 space-y-3 overflow-y-auto rounded-xl border border-slate-200 bg-white p-4 shadow-2xs [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-slate-200">
+            <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xs sm:p-4 lg:min-h-0 lg:flex-1 lg:overflow-y-auto [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-slate-200">
               <div className="flex items-center justify-between text-xs">
                 <span className="inline-flex items-center gap-1.5 font-bold text-slate-900">
                   <span className="h-2.5 w-2.5 rounded-full bg-[#39A900]" />
@@ -1464,8 +1464,8 @@ export default function Estacion03TarjetasPage() {
                 <span className="font-mono text-slate-400">{monthLabel}</span>
               </div>
 
-              <div className="overflow-hidden rounded-lg border border-slate-200">
-                <table className="w-full border-collapse text-left text-[11px]">
+              <div className="overflow-x-auto rounded-lg border border-slate-200">
+                <table className="w-full min-w-[340px] border-collapse text-left text-[11px]">
                   <thead>
                     <tr className="bg-[#39A900] text-white">
                       <th className="w-7 px-1.5 py-1 font-bold">N°</th>

@@ -55,7 +55,7 @@ export default function RootLayout({
       lang="es-CO"
       className={`${inter.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-[#F8FAFC] text-[#0F172A]">
+      <body className="min-h-full flex flex-col overflow-x-hidden bg-[#F8FAFC] text-[#0F172A]">
         {children}
         <script
           dangerouslySetInnerHTML={{

@@ -555,9 +555,9 @@ export default function Estacion04VistaPreviaPage() {
   };
 
   return (
-    <div className="grid grid-cols-1 items-stretch gap-6 overflow-hidden lg:h-[calc(100vh-208px)] lg:grid-cols-12 print:block print:h-auto print:overflow-visible">
+    <div className="grid h-auto grid-cols-1 items-stretch gap-6 overflow-visible lg:h-[calc(100vh-208px)] lg:grid-cols-12 lg:overflow-hidden print:block print:h-auto print:overflow-visible">
       {/* Columna Izquierda (4 cols): Tarjeta "Verificación Oficial" compacta, sin recortes ni scroll interno */}
-      <aside className="no-print spatial-card flex h-full min-h-0 flex-col justify-between gap-2.5 overflow-visible p-4 lg:col-span-4 lg:p-5">
+      <aside className="no-print spatial-card flex h-auto flex-col justify-between gap-2.5 overflow-visible p-4 lg:col-span-4 lg:h-full lg:min-h-0 lg:p-5">
         <div className="space-y-2.5">
           <div className="flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-violet-600">
@@ -825,8 +825,8 @@ export default function Estacion04VistaPreviaPage() {
         </div>
       </aside>
 
-      {/* Columna Derecha (8 cols): Contenedor Visor fijo en posición con scroll interno ÚNICO */}
-      <div className="min-h-0 h-full overflow-y-auto rounded-3xl border border-white bg-slate-200/60 p-5 ring-1 ring-slate-200/90 shadow-inner scroll-smooth sm:p-7 lg:col-span-8 print:h-auto print:overflow-visible print:border-0 print:bg-white print:p-0 print:ring-0 print:shadow-none [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-slate-300/90 hover:[&::-webkit-scrollbar-thumb]:bg-slate-400">
+      {/* Columna Derecha (8 cols): Contenedor Visor fluido en móvil/tablet y con scroll interno en escritorio */}
+      <div className="h-auto w-full min-w-0 overflow-x-auto rounded-3xl border border-white bg-slate-200/60 p-3 ring-1 ring-slate-200/90 shadow-inner scroll-smooth sm:p-5 lg:col-span-8 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:p-7 print:h-auto print:overflow-visible print:border-0 print:bg-white print:p-0 print:ring-0 print:shadow-none [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-slate-300/90 hover:[&::-webkit-scrollbar-thumb]:bg-slate-400">
         <OfficialDocxSheet
           profile={profile}
           report={activeReport}

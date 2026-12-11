@@ -346,8 +346,8 @@ function ImageEditorBody({
       </DialogHeader>
 
       {/* Selector de modo */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-2.5">
-        <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 p-2.5 sm:gap-3">
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             type="button"
             size="sm"
@@ -369,7 +369,7 @@ function ImageEditorBody({
         </div>
 
         {mode === "crop" ? (
-          <div className="flex items-center gap-1.5 text-xs">
+          <div className="flex flex-wrap items-center gap-1.5 text-xs">
             <span className="text-slate-500">Proporción:</span>
             {[
               { label: "Libre", value: undefined },
@@ -428,7 +428,7 @@ function ImageEditorBody({
       </div>
 
       {/* Área de lienzo */}
-      <div className="flex min-h-[300px] max-h-[54vh] items-center justify-center overflow-auto rounded-xl border border-slate-200 bg-slate-900/5 p-3">
+      <div className="flex min-h-[220px] max-h-[48vh] items-center justify-center overflow-auto rounded-xl border border-slate-200 bg-slate-900/5 p-3 sm:min-h-[300px] sm:max-h-[54vh]">
         {imageSource && mode === "crop" && (
           <ReactCrop
             crop={crop}
@@ -467,13 +467,13 @@ function ImageEditorBody({
       </div>
 
       {/* Acciones finales */}
-      <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-1 sm:gap-3">
         <p className="text-xs text-slate-500">
           {strokes.length > 0
             ? `Privacidad aplicada: ${strokes.length} trazo(s) de difuminado.`
             : "Procesamiento 100% local en memoria del navegador."}
         </p>
-        <div className="flex items-center gap-2">
+        <div className="flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto">
           <Button
             type="button"
             variant="outline"

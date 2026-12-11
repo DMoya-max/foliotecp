@@ -79,7 +79,7 @@ export function ContractualDataCard({
             onChange={onFullNameChange}
           />
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             <FormField
               id="st1-docId"
               label="Documento (C.C.)"
@@ -127,7 +127,7 @@ export function ContractualDataCard({
 
             {showExtended && (
               <div className="mt-3 space-y-3 rounded-xl border border-slate-200/80 bg-slate-50/50 p-3.5">
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                   <FormField
                     id="st1-city"
                     label="Ciudad"
@@ -144,7 +144,7 @@ export function ContractualDataCard({
                   />
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                   <FormField
                     id="st1-supRole"
                     label="Cargo Supervisor"

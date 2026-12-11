@@ -220,23 +220,23 @@ function Estacion02PeriodoForm({
   };
 
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-7 pt-4">
+    <div className="mx-auto w-full max-w-4xl space-y-6 pt-2 sm:space-y-7 sm:pt-4">
       {/* Cabecera Centrada */}
       <div className="text-center">
         <StationEyebrow accent="sena" className="text-xs tracking-wider">
           ESTACIÓN 02 • VENTANA TEMPORAL
         </StationEyebrow>
-        <h1 className="mt-1.5 text-3xl font-bold tracking-tight text-slate-900 lg:text-4xl">
+        <h1 className="mt-1.5 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl lg:text-4xl">
           Parámetros del Periodo Mensual
         </h1>
-        <p className="mx-auto mt-2 max-w-2xl text-base text-slate-500">
+        <p className="mx-auto mt-2 max-w-2xl text-sm text-slate-500 sm:text-base">
           Configura las fechas de ejecución, seguridad social y desplazamientos
           que alimentarán el encabezado oficial GCCON-F-087 V3.
         </p>
       </div>
 
       {/* Tarjeta Central Amplia */}
-      <section className="space-y-6 rounded-2xl border border-slate-200/90 bg-white p-8 shadow-lg">
+      <section className="space-y-5 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-lg sm:space-y-6 sm:p-6 lg:p-8">
         {/* Fila 1: 3 columnas */}
         <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
           <div className="rounded-xl border border-slate-200/80 bg-slate-50 p-4">
@@ -393,7 +393,7 @@ function Estacion02PeriodoForm({
               {travels.map((tr) => (
                 <div
                   key={tr.id}
-                  className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-white p-3.5 sm:grid-cols-12"
+                  className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-white p-3.5 md:grid-cols-12"
                 >
                   <Input
                     placeholder="Orden (OV-001)"
@@ -401,7 +401,7 @@ function Estacion02PeriodoForm({
                     onChange={(e) =>
                       handleUpdateTravel(tr.id, "orderNumber", e.target.value)
                     }
-                    className="h-10 text-sm sm:col-span-2"
+                    className="h-11 min-h-[44px] text-sm md:col-span-2"
                   />
                   <Input
                     placeholder="Destino"
@@ -409,7 +409,7 @@ function Estacion02PeriodoForm({
                     onChange={(e) =>
                       handleUpdateTravel(tr.id, "destination", e.target.value)
                     }
-                    className="h-10 text-sm sm:col-span-2"
+                    className="h-11 min-h-[44px] text-sm md:col-span-2"
                   />
                   <Input
                     type="date"
@@ -418,7 +418,7 @@ function Estacion02PeriodoForm({
                     onChange={(e) =>
                       handleUpdateTravel(tr.id, "startDate", e.target.value)
                     }
-                    className="h-10 text-sm sm:col-span-2"
+                    className="h-11 min-h-[44px] text-sm md:col-span-2"
                   />
                   <Input
                     type="date"
@@ -427,7 +427,7 @@ function Estacion02PeriodoForm({
                     onChange={(e) =>
                       handleUpdateTravel(tr.id, "endDate", e.target.value)
                     }
-                    className="h-10 text-sm sm:col-span-2"
+                    className="h-11 min-h-[44px] text-sm md:col-span-2"
                   />
                   <Input
                     placeholder="Objeto del viaje"
@@ -435,14 +435,14 @@ function Estacion02PeriodoForm({
                     onChange={(e) =>
                       handleUpdateTravel(tr.id, "purpose", e.target.value)
                     }
-                    className="h-10 text-sm sm:col-span-3"
+                    className="h-11 min-h-[44px] text-sm md:col-span-3"
                   />
                   <Button
                     type="button"
                     variant="ghost"
                     size="icon"
                     onClick={() => handleRemoveTravel(tr.id)}
-                    className="h-10 w-10 text-red-600 hover:bg-red-50 sm:col-span-1"
+                    className="h-11 w-full text-red-600 hover:bg-red-50 md:col-span-1 md:w-10"
                   >
                     <Trash2 className="h-4 w-4" />
                   </Button>
@@ -475,7 +475,7 @@ function Estacion02PeriodoForm({
         <Button
           type="button"
           onClick={handleContinue}
-          className="h-12 rounded-xl bg-[#39A900] px-7 text-sm font-semibold text-white shadow-sm hover:bg-[#2E8700]"
+          className="h-12 w-full rounded-xl bg-[#39A900] px-7 text-sm font-semibold text-white shadow-sm hover:bg-[#2E8700] sm:w-auto"
         >
           Ir al Estudio de Tarjetas
           <ArrowRight className="h-4 w-4" />

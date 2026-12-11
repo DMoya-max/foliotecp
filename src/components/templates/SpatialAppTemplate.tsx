@@ -63,13 +63,15 @@ export function SpatialAppTemplate({
         onOpenAiConfig={onOpenAiConfig}
       />
 
-      {/* Contenedor Principal Central (w-[86%] max-w-[1460px]) */}
+      {/* Contenedor Principal Central (fluido en móvil, w-[86%] max-w-[1460px] en escritorio) */}
       <div
-        className={`mx-auto flex w-[86%] max-w-[1460px] flex-1 flex-col pt-24 pb-28 print:w-full print:max-w-none print:pt-0 print:pb-0 ${
+        className={`mx-auto flex w-[94%] max-w-[1460px] flex-1 flex-col pt-20 pb-28 sm:w-[90%] sm:pt-24 lg:w-[86%] print:w-full print:max-w-none print:pt-0 print:pb-0 ${
           centerContent ? "justify-center" : ""
         }`}
       >
-        <main className={centerContent ? "" : "flex-1"}>{children}</main>
+        <main className={centerContent ? "w-full min-w-0" : "w-full min-w-0 flex-1"}>
+          {children}
+        </main>
       </div>
 
       {/* Dock de Navegación Inferior Flotante (4 Estaciones) */}

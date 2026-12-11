@@ -49,8 +49,41 @@ export function LiveSignatureCard({
 }: LiveSignatureCardProps) {
   const [hasNewStrokes, setHasNewStrokes] = React.useState(false);
   const [isNormalizing, setIsNormalizing] = React.useState(false);
+  const [canvasSize, setCanvasSize] = React.useState({ width: 680, height: 142 });
   const sigRef = React.useRef<SignatureCanvas | null>(null);
+  const canvasWrapperRef = React.useRef<HTMLDivElement | null>(null);
   const pngInputRef = React.useRef<HTMLInputElement | null>(null);
+
+  React.useEffect(() => {
+    const wrapper = canvasWrapperRef.current;
+    if (!wrapper) return;
+
+    const syncSize = () => {
+      const nextWidth = Math.max(240, Math.round(wrapper.clientWidth));
+      const nextHeight = Math.max(120, Math.round(wrapper.clientHeight || 142));
+      setCanvasSize((prev) =>
+        prev.width === nextWidth && prev.height === nextHeight
+          ? prev
+          : { width: nextWidth, height: nextHeight }
+      );
+    };
+
+    syncSize();
+
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      const pad = sigRef.current;
+      const savedData = pad && !pad.isEmpty() ? pad.toData() : null;
+      syncSize();
+      if (savedData && savedData.length > 0) {
+        requestAnimationFrame(() => {
+          sigRef.current?.fromData(savedData);
+        });
+      }
+    });
+    observer.observe(wrapper);
+    return () => observer.disconnect();
+  }, []);
 
   const handleClear = () => {
     sigRef.current?.clear();
@@ -120,7 +153,7 @@ export function LiveSignatureCard({
             LIENZO VECTORIAL • 600 DPI
           </span>
 
-          <div className="relative h-[142px] w-full">
+          <div ref={canvasWrapperRef} className="relative h-[142px] w-full">
             {signaturePreviewUrl && !hasNewStrokes && (
               <div className="pointer-events-none absolute inset-0 flex items-center justify-center pt-2">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -134,13 +167,14 @@ export function LiveSignatureCard({
 
             <SignatureCanvas
               ref={sigRef}
+              clearOnResize={false}
               penColor="#0F172A"
               minWidth={1.4}
               maxWidth={2.6}
               onBegin={() => setHasNewStrokes(true)}
               canvasProps={{
-                width: 680,
-                height: 142,
+                width: canvasSize.width,
+                height: canvasSize.height,
                 className:
                   "h-full w-full cursor-crosshair touch-none bg-transparent",
                 "aria-label": "Lienzo de firma digital",
@@ -148,8 +182,8 @@ export function LiveSignatureCard({
             />
           </div>
 
-          <div className="pointer-events-none w-72 border-b border-slate-200" />
-          <p className="pointer-events-none mt-1.5 font-mono text-[10px] text-slate-400">
+          <div className="pointer-events-none w-4/5 max-w-[288px] border-b border-slate-200" />
+          <p className="pointer-events-none mt-1.5 max-w-[90%] truncate font-mono text-[10px] text-slate-400">
             {fullName.trim() || "Nombre del contratista"} • C.C.{" "}
             {documentId.trim() || "Sin documento"}
           </p>
@@ -157,13 +191,14 @@ export function LiveSignatureCard({
       </div>
 
       {/* Footer de Acciones */}
-      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-        <div className="flex items-center gap-2">
+      <div className="flex flex-col justify-between gap-2 pt-1 sm:flex-row sm:flex-wrap sm:items-center">
+        <div className="flex flex-wrap items-center gap-2">
           <ActionButton
             type="button"
             variant="outline"
             size="sm"
             onClick={handleClear}
+            className="min-h-[40px] flex-1 justify-center sm:min-h-0 sm:flex-initial"
           >
             <Eraser className="h-3.5 w-3.5 text-slate-500" />
             Limpiar
@@ -181,6 +216,7 @@ export function LiveSignatureCard({
             variant="outline"
             size="sm"
             onClick={() => pngInputRef.current?.click()}
+            className="min-h-[40px] flex-1 justify-center sm:min-h-0 sm:flex-initial"
           >
             <ImageIcon className="h-3.5 w-3.5 text-slate-500" />
             Subir PNG
@@ -193,7 +229,7 @@ export function LiveSignatureCard({
           size="sm"
           disabled={isNormalizing}
           onClick={handleSave}
-          className="px-4"
+          className="min-h-[44px] w-full justify-center px-4 sm:min-h-0 sm:w-auto"
         >
           <BadgeCheck className="h-4 w-4" />
           {isNormalizing ? "Normalizando PNG..." : "Guardar Firma en Perfil"}

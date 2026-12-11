@@ -116,7 +116,7 @@ export function OfficialDocxSheet({
         fontSize: `${fontSizePt}pt`,
       }}
       className={cn(
-        "mx-auto rounded-xl border border-slate-200/80 bg-white p-7 leading-relaxed text-slate-900 shadow-[0_12px_36px_rgba(15,23,42,0.08)] lg:p-10 print:rounded-none print:border-0 print:p-0 print:shadow-none",
+        "mx-auto w-full max-w-[816px] overflow-x-auto break-words rounded-xl border border-slate-200/80 bg-white p-4 leading-relaxed text-slate-900 shadow-[0_12px_36px_rgba(15,23,42,0.08)] sm:p-7 lg:p-10 print:max-w-none print:overflow-visible print:rounded-none print:border-0 print:p-0 print:shadow-none",
         className
       )}
     >
@@ -132,7 +132,7 @@ export function OfficialDocxSheet({
 
       {/* A. Tabla Superior de Clasificación de la Información (6 columnas) */}
       <div className="overflow-x-auto border border-slate-900">
-        <table className="w-full border-collapse text-center text-[0.92em]">
+        <table className="w-full min-w-[440px] border-collapse text-center text-[0.92em]">
           <thead>
             <tr className="bg-black text-white">
               <th
@@ -244,7 +244,7 @@ export function OfficialDocxSheet({
           <p>{city}</p>
         </div>
 
-        <div className="space-y-1 pl-10 sm:pl-24">
+        <div className="space-y-1 pl-0 sm:pl-16 lg:pl-24">
           <p>
             <strong>Asunto:</strong> Informe mensual de ejecución contractual
             del {periodStartText} al {periodEndText}
@@ -282,7 +282,7 @@ export function OfficialDocxSheet({
         </p>
 
         <div className="overflow-x-auto border border-slate-900">
-          <table className="w-full border-collapse text-left text-[0.92em]">
+          <table className="w-full min-w-[540px] border-collapse text-left text-[0.92em]">
             <thead>
               <tr className="border-b border-slate-900 bg-slate-50 text-center text-slate-950">
                 <th className="w-10 border-r border-slate-900 px-2 py-2 font-bold">
@@ -387,7 +387,7 @@ export function OfficialDocxSheet({
         </p>
 
         <div className="overflow-x-auto border border-slate-900">
-          <table className="w-full border-collapse text-center text-[0.88em]">
+          <table className="w-full min-w-[520px] border-collapse text-center text-[0.88em]">
             <thead>
               <tr className="border-b border-slate-900 bg-slate-50 font-bold text-slate-950">
                 <th className="w-[10%] border-r border-slate-900 px-2 py-2">

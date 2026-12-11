@@ -36,7 +36,7 @@ export function FormField({
         placeholder={placeholder}
         onChange={(e) => onChange(e.target.value)}
         className={cn(
-          "h-10 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-800 outline-none transition focus:border-[#39A900] focus:ring-2 focus:ring-[#39A900]/15",
+          "h-11 min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-800 outline-none transition focus:border-[#39A900] focus:ring-2 focus:ring-[#39A900]/15",
           mono && "font-mono"
         )}
       />
