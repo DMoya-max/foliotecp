@@ -735,13 +735,23 @@ export default function Estacion03TarjetasPage() {
                     className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 cursor-pointer"
                   >
                     <Check className="h-3 w-3 text-[#39A900]" />
-                    Bloquear como inmutable
+                    Bloquear cláusula
                   </button>
                 ) : (
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setEditableNewObIds((prev) => ({
+                        ...prev,
+                        [currentObligation.id]: true,
+                      }))
+                    }
+                    title="Clic para desbloquear y modificar esta obligación"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700 transition hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-800 cursor-pointer"
+                  >
                     <Lock className="h-3 w-3 text-[#39A900]" />
-                    Cláusula literal inmutable
-                  </span>
+                    Cláusula literal (Editar)
+                  </button>
                 )}
               </div>
 
@@ -759,7 +769,7 @@ export default function Estacion03TarjetasPage() {
                   />
                 </div>
 
-                {obligations.length > 1 && isLiteralEditable && (
+                {obligations.length > 1 && (
                   <button
                     type="button"
                     onClick={() =>
