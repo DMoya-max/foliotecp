@@ -27,6 +27,7 @@ export function LandingTemplate({
       contractLabel={contractLabel}
       signatureUrl={signatureUrl}
       currentStep={null}
+      showBottomDock={false}
       hasGeminiKey={hasGeminiKey}
       onOpenAiConfig={onOpenAiConfig}
       centerContent
