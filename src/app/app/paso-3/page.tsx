@@ -952,22 +952,7 @@ export default function Estacion03TarjetasPage() {
                 <span className="rounded-full border border-emerald-200/80 bg-emerald-50 px-3.5 py-1 text-sm font-bold text-emerald-700">
                   Obligación {String(currentObligation.order).padStart(2, "0")}
                 </span>
-                {!isClauseLocked ? (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setClauseLockById((prev) => ({
-                        ...prev,
-                        [currentObligation.id]: true,
-                      }))
-                    }
-                    title="Clic para bloquear esta cláusula como solo lectura"
-                    className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 cursor-pointer"
-                  >
-                    <Unlock className="h-3 w-3 text-[#39A900]" />
-                    Bloquear cláusula
-                  </button>
-                ) : (
+                {isClauseLocked ? (
                   <button
                     type="button"
                     onClick={() =>
@@ -976,10 +961,25 @@ export default function Estacion03TarjetasPage() {
                         [currentObligation.id]: false,
                       }))
                     }
-                    title="Clic para desbloquear y modificar esta obligación"
+                    title="Cláusula bloqueada (clic para habilitar edición)"
                     className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700 transition hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-800 cursor-pointer"
                   >
                     <Lock className="h-3 w-3 text-[#39A900]" />
+                    Bloquear cláusula
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setClauseLockById((prev) => ({
+                        ...prev,
+                        [currentObligation.id]: true,
+                      }))
+                    }
+                    title="Modo edición activo (clic para bloquear cláusula)"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 cursor-pointer"
+                  >
+                    <Unlock className="h-3 w-3 text-[#39A900]" />
                     Cláusula literal (Editar)
                   </button>
                 )}
