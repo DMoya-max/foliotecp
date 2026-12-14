@@ -9,6 +9,11 @@ import {
   ListChecks,
   History,
   Sparkles,
+  FileSpreadsheet,
+  Download,
+  CheckCircle2,
+  AlertCircle,
+  Loader2,
 } from "lucide-react";
 import { useWizard } from "@/hooks/use-wizard";
 import { useOffline } from "@/hooks/use-offline";
@@ -17,6 +22,11 @@ import {
   base64ToPngBlob,
   importDocumentHybrid,
 } from "@/lib/docx/importDocumentClient";
+import {
+  downloadExcelObligationsTemplate,
+  parseExcelObligationsFile,
+  type ExcelImportResult,
+} from "@/features/report";
 import { StationEyebrow, StatusPill, GlassCard } from "@/components/atoms";
 import {
   ImportReportCard,
@@ -24,6 +34,13 @@ import {
   LiveSignatureCard,
 } from "@/components/organisms";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import type { MonthlyReport, Obligation, UserProfile } from "@/types";
 
 export default function Estacion01PerfilPage() {
@@ -136,6 +153,15 @@ function Estacion01PerfilForm({
   const [savedFeedback, setSavedFeedback] = React.useState<string | null>(null);
   const [showObligationsList, setShowObligationsList] = React.useState(false);
   const [isLoadingActions, setIsLoadingActions] = React.useState(false);
+  const [isParsingExcel, setIsParsingExcel] = React.useState(false);
+  const [pendingExcelImport, setPendingExcelImport] =
+    React.useState<ExcelImportResult | null>(null);
+  const [excelToast, setExcelToast] = React.useState<{
+    type: "success" | "error";
+    message: string;
+    count?: number;
+  } | null>(null);
+  const excelInputRef = React.useRef<HTMLInputElement | null>(null);
 
   const hasUserEditedRef = React.useRef(false);
   const profileMetaRef = React.useRef(profile);
@@ -475,6 +501,117 @@ function Estacion01PerfilForm({
     setSavedFeedback("Perfil sincronizado en IndexedDB.");
   };
 
+  const applyExcelObligations = async (
+    result: ExcelImportResult,
+    mode: "replace" | "append"
+  ) => {
+    const baseObligations = mode === "append" ? [...obligations] : [];
+    const newObligations: Obligation[] = result.items.map((item, idx) => ({
+      id:
+        typeof crypto !== "undefined" && "randomUUID" in crypto
+          ? `ob-${crypto.randomUUID().slice(0, 8)}`
+          : `ob-${Date.now()}-${idx}`,
+      order: baseObligations.length + idx + 1,
+      literal: item.literal,
+    }));
+
+    const combinedObligations: Obligation[] = [
+      ...baseObligations,
+      ...newObligations,
+    ].map((ob, idx) => ({
+      ...ob,
+      order: idx + 1,
+    }));
+
+    const nextRefActions: Record<number, string> =
+      mode === "append" && referenceActions ? { ...referenceActions } : {};
+    const actionsById: Record<string, string> = {};
+
+    result.items.forEach((item, idx) => {
+      const targetOb = newObligations[idx];
+      if (item.actionsText && targetOb) {
+        nextRefActions[targetOb.order] = item.actionsText;
+        actionsById[targetOb.id] = item.actionsText;
+      }
+    });
+
+    hasUserEditedRef.current = false;
+    setObligations(combinedObligations);
+    setObligationsLocked(true);
+    setReferenceActions(
+      Object.keys(nextRefActions).length > 0 ? nextRefActions : undefined
+    );
+    setSourceFileName(result.fileName);
+    setShowObligationsList(true);
+    setPendingExcelImport(null);
+
+    await persistProfile({
+      obligations: combinedObligations,
+      obligationsLocked: true,
+      referenceActions:
+        Object.keys(nextRefActions).length > 0 ? nextRefActions : undefined,
+      sourceFileName: result.fileName,
+    });
+
+    await updateActiveReport((prev) => {
+      const nextResponses = mode === "append" ? { ...prev.responses } : {};
+      for (const ob of combinedObligations) {
+        if (!nextResponses[ob.id]) {
+          nextResponses[ob.id] = {
+            obligationId: ob.id,
+            executed: true,
+            actionsText: actionsById[ob.id] ?? "",
+            aiNormalized: false,
+            evidences: [],
+          };
+        }
+      }
+      return {
+        ...prev,
+        responses: nextResponses,
+      };
+    });
+
+    const loadedCount = result.items.length;
+    setExcelToast({
+      type: "success",
+      count: loadedCount,
+      message: `${loadedCount} obligaciones cargadas correctamente desde Excel`,
+    });
+    setSavedFeedback(
+      `${loadedCount} obligaciones importadas desde ${result.fileName} y guardadas en IndexedDB.`
+    );
+  };
+
+  const handleExcelFileChange = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    if (excelInputRef.current) excelInputRef.current.value = "";
+    if (!file) return;
+
+    setIsParsingExcel(true);
+    setExcelToast(null);
+    try {
+      const parsed = await parseExcelObligationsFile(file);
+      if (obligations.length > 0) {
+        setPendingExcelImport(parsed);
+      } else {
+        await applyExcelObligations(parsed, "replace");
+      }
+    } catch (err) {
+      setExcelToast({
+        type: "error",
+        message:
+          err instanceof Error
+            ? err.message
+            : "No se pudieron leer las obligaciones desde el archivo seleccionado.",
+      });
+    } finally {
+      setIsParsingExcel(false);
+    }
+  };
+
   const shortSupervisor = supervisorName.trim()
     ? supervisorName
         .trim()
@@ -505,7 +642,7 @@ function Estacion01PerfilForm({
         </StatusPill>
       </div>
 
-      {/* Tarjeta Superior: Importador Inteligente */}
+      {/* Tarjeta Superior: Importador Inteligente (.docx / .pdf) */}
       <ImportReportCard
         contractNumber={contractNumber}
         obligationsCount={obligations.length}
@@ -514,6 +651,93 @@ function Estacion01PerfilForm({
         isParsing={isParsing}
         onSelectFile={handleImportFile}
       />
+
+      {/* Tarjeta Dedicada: Carga Masiva de Obligaciones desde Excel (.xlsx, .xls, .csv) */}
+      <GlassCard className="mb-6 p-4 sm:p-5">
+        <input
+          ref={excelInputRef}
+          type="file"
+          accept=".xlsx,.xls,.csv"
+          onChange={(e) => void handleExcelFileChange(e)}
+          className="hidden"
+        />
+        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+          <div className="flex items-start gap-3.5">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-emerald-200/80 bg-emerald-50 text-[#2E8700]">
+              <FileSpreadsheet className="h-5 w-5 text-[#39A900]" />
+            </div>
+            <div>
+              <h2 className="text-sm font-bold text-slate-900">
+                Carga Masiva de Obligaciones desde Excel (.xlsx, .xls, .csv)
+              </h2>
+              <p className="mt-0.5 text-xs text-slate-500">
+                Procesamiento 100% local en tu navegador (Ley 1581 de 2012).
+                Detecta automáticamente la columna de obligaciones y acciones.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+            <Button
+              type="button"
+              disabled={isParsingExcel}
+              onClick={() => excelInputRef.current?.click()}
+              className="min-h-[42px] w-full rounded-xl bg-[#39A900] px-4 text-xs font-semibold text-white shadow-xs hover:bg-[#2E8700] sm:w-auto"
+            >
+              {isParsingExcel ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <FileSpreadsheet className="h-4 w-4" />
+              )}
+              {isParsingExcel
+                ? "Leyendo archivo..."
+                : "Cargar Obligaciones desde Excel (.xlsx)"}
+            </Button>
+
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => downloadExcelObligationsTemplate()}
+              className="min-h-[42px] w-full rounded-xl border-slate-200 bg-white px-3.5 text-xs font-medium text-slate-700 hover:bg-slate-50 sm:w-auto"
+            >
+              <Download className="h-3.5 w-3.5 text-[#39A900]" />
+              Descargar plantilla Excel (.xlsx)
+            </Button>
+          </div>
+        </div>
+
+        {excelToast && (
+          <div
+            className={
+              excelToast.type === "success"
+                ? "mt-3.5 flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50/90 px-3.5 py-2.5 text-xs text-emerald-900"
+                : "mt-3.5 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700"
+            }
+          >
+            <div className="flex items-center gap-2 font-medium">
+              {excelToast.type === "success" ? (
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-[#39A900]" />
+              ) : (
+                <AlertCircle className="h-4 w-4 shrink-0 text-red-600" />
+              )}
+              <span>{excelToast.message}</span>
+            </div>
+
+            {excelToast.type === "success" && (
+              <Button
+                asChild
+                size="sm"
+                className="h-8 rounded-lg bg-[#39A900] px-3 text-xs font-semibold text-white hover:bg-[#2E8700]"
+              >
+                <Link href="/app/paso-3">
+                  Ir a Estación 03
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              </Button>
+            )}
+          </div>
+        )}
+      </GlassCard>
 
       {/* Panel colapsable/scrollable de Responsabilidades / Obligaciones Extraídas */}
       {obligations.length > 0 && (
@@ -654,6 +878,90 @@ function Estacion01PerfilForm({
           onSyncProfile={handleSyncProfile}
         />
       </div>
+
+      {/* Modal de confirmación cuando ya existen obligaciones cargadas */}
+      <Dialog
+        open={Boolean(pendingExcelImport)}
+        onOpenChange={(open) => {
+          if (!open) setPendingExcelImport(null);
+        }}
+      >
+        <DialogContent className="max-w-xl">
+          {pendingExcelImport && (
+            <>
+              <DialogHeader>
+                <DialogTitle className="flex items-center gap-2">
+                  <FileSpreadsheet className="h-5 w-5 text-[#39A900]" />
+                  Confirmar carga desde Excel
+                </DialogTitle>
+                <DialogDescription>
+                  Se detectaron{" "}
+                  <strong>{pendingExcelImport.items.length} obligaciones</strong>{" "}
+                  en <strong>{pendingExcelImport.fileName}</strong> (hoja{" "}
+                  <em>{pendingExcelImport.sheetName}</em>). ¿Deseas reemplazar
+                  las {obligations.length} obligaciones actuales o agregarlas al
+                  listado?
+                </DialogDescription>
+              </DialogHeader>
+
+              <div className="max-h-60 space-y-2 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50/70 p-3 pr-2">
+                {pendingExcelImport.items.map((item, idx) => (
+                  <div
+                    key={idx}
+                    className="flex items-start gap-2.5 rounded-lg border border-slate-200/80 bg-white px-3 py-2 text-xs"
+                  >
+                    <span className="mt-0.5 shrink-0 rounded bg-emerald-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-emerald-800">
+                      #{String(idx + 1).padStart(2, "0")}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="leading-relaxed text-slate-800">
+                        {item.literal}
+                      </p>
+                      {item.actionsText && (
+                        <p className="mt-1 text-[11px] text-violet-700">
+                          Acción detectada: {item.actionsText}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setPendingExcelImport(null)}
+                >
+                  Cancelar
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() =>
+                    void applyExcelObligations(pendingExcelImport, "append")
+                  }
+                  className="border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
+                >
+                  Agregar al listado (+{pendingExcelImport.items.length})
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() =>
+                    void applyExcelObligations(pendingExcelImport, "replace")
+                  }
+                  className="bg-[#39A900] text-white hover:bg-[#2E8700]"
+                >
+                  Reemplazar actuales ({pendingExcelImport.items.length})
+                </Button>
+              </div>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
