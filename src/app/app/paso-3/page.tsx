@@ -259,15 +259,15 @@ export default function Estacion03TarjetasPage() {
     [profile, upsertProfile]
   );
 
-  const handleUpdateObligationLiteral = async (
-    obId: string,
-    nextLiteral: string
-  ) => {
-    const updated = obligations.map((ob) =>
-      ob.id === obId ? { ...ob, literal: nextLiteral } : ob
-    );
-    await persistObligations(updated);
-  };
+  const handleUpdateObligationLiteral = React.useCallback(
+    async (obId: string, nextLiteral: string) => {
+      const updated = obligations.map((ob) =>
+        ob.id === obId ? { ...ob, literal: nextLiteral } : ob
+      );
+      await persistObligations(updated);
+    },
+    [obligations, persistObligations]
+  );
 
   const handleAddObligation = async () => {
     const newId =
@@ -335,6 +335,175 @@ export default function Estacion03TarjetasPage() {
     },
     [updateActiveReport]
   );
+
+  const persistActionsText = React.useCallback(
+    async (obId: string, text: string) => {
+      await updateActiveReport((prev) => {
+        const existing = prev.responses[obId] ?? {
+          obligationId: obId,
+          executed: true,
+          actionsText: "",
+          aiNormalized: false,
+          evidences: [],
+        };
+        return {
+          ...prev,
+          responses: {
+            ...prev.responses,
+            [obId]: {
+              ...existing,
+              actionsText: text,
+              aiNormalized: false,
+            },
+          },
+        };
+      });
+    },
+    [updateActiveReport]
+  );
+
+  // Estado local inmediato + sincronización protegida contra foco (evita salto del cursor en Dexie useLiveQuery)
+  const currentObId = currentObligation?.id ?? null;
+  const storedActionsText = currentObId ? getResponse(currentObId).actionsText : "";
+  const storedLiteralText = currentObligation?.literal ?? "";
+
+  const [draftActions, setDraftActions] = React.useState(storedActionsText);
+  const [draftLiteral, setDraftLiteral] = React.useState(storedLiteralText);
+
+  const actionsTextareaRef = React.useRef<HTMLTextAreaElement | null>(null);
+  const literalTextareaRef = React.useRef<HTMLTextAreaElement | null>(null);
+  const actionsSaveTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(
+    null
+  );
+  const literalSaveTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(
+    null
+  );
+  const pendingActionsRef = React.useRef<{ obId: string; text: string } | null>(
+    null
+  );
+  const pendingLiteralRef = React.useRef<{ obId: string; text: string } | null>(
+    null
+  );
+  const lastSyncedActionsObIdRef = React.useRef<string | null>(null);
+  const lastSyncedLiteralObIdRef = React.useRef<string | null>(null);
+
+  const flushPendingActions = React.useCallback(() => {
+    if (actionsSaveTimerRef.current) {
+      clearTimeout(actionsSaveTimerRef.current);
+      actionsSaveTimerRef.current = null;
+    }
+    const pending = pendingActionsRef.current;
+    if (pending) {
+      pendingActionsRef.current = null;
+      void persistActionsText(pending.obId, pending.text);
+    }
+  }, [persistActionsText]);
+
+  const flushPendingLiteral = React.useCallback(() => {
+    if (literalSaveTimerRef.current) {
+      clearTimeout(literalSaveTimerRef.current);
+      literalSaveTimerRef.current = null;
+    }
+    const pending = pendingLiteralRef.current;
+    if (pending) {
+      pendingLiteralRef.current = null;
+      void handleUpdateObligationLiteral(pending.obId, pending.text);
+    }
+  }, [handleUpdateObligationLiteral]);
+
+  // Sincronización segura de Acciones Realizadas (solo al cambiar de obligación o sin foco activo)
+  React.useEffect(() => {
+    if (!currentObId) return;
+    const switchedObligation = lastSyncedActionsObIdRef.current !== currentObId;
+
+    if (switchedObligation) {
+      flushPendingActions();
+      lastSyncedActionsObIdRef.current = currentObId;
+      setDraftActions(storedActionsText);
+      return;
+    }
+
+    const isFocused =
+      typeof document !== "undefined" &&
+      document.activeElement === actionsTextareaRef.current;
+    if (!isFocused && pendingActionsRef.current?.obId !== currentObId) {
+      setDraftActions(storedActionsText);
+    }
+  }, [currentObId, storedActionsText, flushPendingActions]);
+
+  // Sincronización segura de Cláusula Literal (solo al cambiar de obligación o sin foco activo)
+  React.useEffect(() => {
+    if (!currentObId) return;
+    const switchedObligation = lastSyncedLiteralObIdRef.current !== currentObId;
+
+    if (switchedObligation) {
+      flushPendingLiteral();
+      lastSyncedLiteralObIdRef.current = currentObId;
+      setDraftLiteral(storedLiteralText);
+      return;
+    }
+
+    const isFocused =
+      typeof document !== "undefined" &&
+      document.activeElement === literalTextareaRef.current;
+    if (!isFocused && pendingLiteralRef.current?.obId !== currentObId) {
+      setDraftLiteral(storedLiteralText);
+    }
+  }, [currentObId, storedLiteralText, flushPendingLiteral]);
+
+  // Guardar cualquier borrador pendiente al desmontar
+  React.useEffect(() => {
+    return () => {
+      if (actionsSaveTimerRef.current) {
+        clearTimeout(actionsSaveTimerRef.current);
+      }
+      if (literalSaveTimerRef.current) {
+        clearTimeout(literalSaveTimerRef.current);
+      }
+      const pendingAct = pendingActionsRef.current;
+      if (pendingAct) {
+        pendingActionsRef.current = null;
+        void persistActionsText(pendingAct.obId, pendingAct.text);
+      }
+      const pendingLit = pendingLiteralRef.current;
+      if (pendingLit) {
+        pendingLiteralRef.current = null;
+        void handleUpdateObligationLiteral(pendingLit.obId, pendingLit.text);
+      }
+    };
+  }, [persistActionsText, handleUpdateObligationLiteral]);
+
+  const handleDraftActionsChange = (obId: string, nextText: string) => {
+    setDraftActions(nextText);
+    pendingActionsRef.current = { obId, text: nextText };
+    if (actionsSaveTimerRef.current) {
+      clearTimeout(actionsSaveTimerRef.current);
+    }
+    actionsSaveTimerRef.current = setTimeout(() => {
+      const pending = pendingActionsRef.current;
+      actionsSaveTimerRef.current = null;
+      if (pending && pending.obId === obId) {
+        pendingActionsRef.current = null;
+        void persistActionsText(pending.obId, pending.text);
+      }
+    }, 300);
+  };
+
+  const handleDraftLiteralChange = (obId: string, nextText: string) => {
+    setDraftLiteral(nextText);
+    pendingLiteralRef.current = { obId, text: nextText };
+    if (literalSaveTimerRef.current) {
+      clearTimeout(literalSaveTimerRef.current);
+    }
+    literalSaveTimerRef.current = setTimeout(() => {
+      const pending = pendingLiteralRef.current;
+      literalSaveTimerRef.current = null;
+      if (pending && pending.obId === obId) {
+        pendingLiteralRef.current = null;
+        void handleUpdateObligationLiteral(pending.obId, pending.text);
+      }
+    }, 300);
+  };
 
   const annexMappings = React.useMemo(() => {
     if (!profile || !activeReport) return [];
@@ -536,11 +705,17 @@ export default function Estacion03TarjetasPage() {
     return !r.executed || r.actionsText.trim().length >= 15;
   }).length;
 
-  const hasUserDraft = currentResponse.actionsText.trim().length > 0;
+  const hasUserDraft = draftActions.trim().length > 0;
   const previousUserDraft = preAiDrafts[currentObligation.id];
 
   const handleUndoAi = async () => {
     if (previousUserDraft === undefined) return;
+    if (actionsSaveTimerRef.current) {
+      clearTimeout(actionsSaveTimerRef.current);
+      actionsSaveTimerRef.current = null;
+    }
+    pendingActionsRef.current = null;
+    setDraftActions(previousUserDraft);
     await saveResponse({
       ...currentResponse,
       actionsText: previousUserDraft,
@@ -557,14 +732,19 @@ export default function Estacion03TarjetasPage() {
   const handleRedactarIA = async () => {
     setIsAiWriting(true);
     setAiFeedback(null);
-    const existingText = currentResponse.actionsText.trim();
+    if (actionsSaveTimerRef.current) {
+      clearTimeout(actionsSaveTimerRef.current);
+      actionsSaveTimerRef.current = null;
+    }
+    pendingActionsRef.current = null;
+    const existingText = draftActions.trim();
     const modo: "complementar" | "generar" =
       existingText.length > 0 ? "complementar" : "generar";
 
     if (existingText.length > 0) {
       setPreAiDrafts((prev) => ({
         ...prev,
-        [currentObligation.id]: currentResponse.actionsText,
+        [currentObligation.id]: draftActions,
       }));
     }
 
@@ -578,6 +758,7 @@ export default function Estacion03TarjetasPage() {
             modo,
             referenciaMesAnterior: referenceActionText || undefined,
           });
+          setDraftActions(result.accion_redactada);
           await saveResponse({
             ...currentResponse,
             actionsText: result.accion_redactada,
@@ -609,6 +790,7 @@ export default function Estacion03TarjetasPage() {
         const out = existingText
           ? `${existingText.replace(/[.]+$/, "")}, en cumplimiento de ${loweredOb}.`
           : `Se ejecutaron las actividades técnicas orientadas a ${loweredOb}.`;
+        setDraftActions(out);
         await saveResponse({
           ...currentResponse,
           actionsText: out,
@@ -629,6 +811,7 @@ export default function Estacion03TarjetasPage() {
       });
       const data = (await res.json()) as { normalizedText?: string };
       if (data.normalizedText) {
+        setDraftActions(data.normalizedText);
         await saveResponse({
           ...currentResponse,
           actionsText: data.normalizedText,
@@ -650,6 +833,12 @@ export default function Estacion03TarjetasPage() {
   const handleReusePrevious = async () => {
     if (!referenceActionText) return;
     setAiFeedback(null);
+    if (actionsSaveTimerRef.current) {
+      clearTimeout(actionsSaveTimerRef.current);
+      actionsSaveTimerRef.current = null;
+    }
+    pendingActionsRef.current = null;
+    setDraftActions(referenceActionText);
     await saveResponse({
       ...currentResponse,
       executed: prevResponse?.executed ?? true,
@@ -945,7 +1134,10 @@ export default function Estacion03TarjetasPage() {
       <div className="grid grid-cols-1 items-stretch gap-6 overflow-visible lg:min-h-0 lg:flex-1 lg:grid-cols-12 lg:overflow-hidden">
         {/* Columna Izquierda (7 cols): Visor con scroll interno ÚNICO en escritorio */}
         <div className="h-auto w-full min-w-0 overflow-visible rounded-3xl border border-white bg-slate-200/45 p-3 ring-1 ring-slate-200/80 shadow-inner scroll-smooth sm:p-5 lg:col-span-7 lg:h-full lg:min-h-0 lg:overflow-y-auto [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-slate-300/90 hover:[&::-webkit-scrollbar-thumb]:bg-slate-400">
-          <section className="spatial-card space-y-5 p-4 sm:space-y-6 sm:p-6 lg:p-7">
+          <section
+            key={currentObligation.id}
+            className="spatial-card space-y-5 p-4 sm:space-y-6 sm:p-6 lg:p-7"
+          >
             {/* Cabecera */}
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2.5">
@@ -1017,10 +1209,11 @@ export default function Estacion03TarjetasPage() {
 
             {/* Texto literal de la obligación contractual */}
             <textarea
+              ref={literalTextareaRef}
               rows={3}
               readOnly={isClauseLocked}
               disabled={isClauseLocked}
-              value={currentObligation.literal}
+              value={draftLiteral}
               onChange={(e) => {
                 if (isClauseLocked) return;
                 setClauseLockById((prev) =>
@@ -1028,11 +1221,9 @@ export default function Estacion03TarjetasPage() {
                     ? prev
                     : { ...prev, [currentObligation.id]: false }
                 );
-                void handleUpdateObligationLiteral(
-                  currentObligation.id,
-                  e.target.value
-                );
+                handleDraftLiteralChange(currentObligation.id, e.target.value);
               }}
+              onBlur={flushPendingLiteral}
               placeholder="Escribe o pega aquí el texto literal de esta obligación contractual..."
               className={cn(
                 "w-full resize-y rounded-2xl border p-3.5 text-sm leading-relaxed outline-none transition-all",
@@ -1135,15 +1326,16 @@ export default function Estacion03TarjetasPage() {
                 )}
 
                 <Textarea
+                  ref={actionsTextareaRef}
                   rows={5}
-                  value={currentResponse.actionsText}
+                  value={draftActions}
                   onChange={(e) =>
-                    void saveResponse({
-                      ...currentResponse,
-                      actionsText: e.target.value,
-                      aiNormalized: false,
-                    })
+                    handleDraftActionsChange(
+                      currentObligation.id,
+                      e.target.value
+                    )
                   }
+                  onBlur={flushPendingActions}
                   placeholder="Describe en primera persona y tiempo pasado las actividades concretas realizadas durante este periodo..."
                   className="min-h-[130px] rounded-xl border-slate-200 bg-white text-base leading-relaxed text-slate-900"
                 />
