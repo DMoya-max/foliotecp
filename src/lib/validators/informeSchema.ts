@@ -49,12 +49,6 @@ function isValidCalendarIsoDate(value: string): boolean {
   return d <= maxDay;
 }
 
-function isDateInsideMonth(value: string, year: number, month: number): boolean {
-  if (!isValidCalendarIsoDate(value)) return false;
-  const prefix = `${year}-${String(month).padStart(2, "0")}-`;
-  return value.startsWith(prefix);
-}
-
 export const obligationSchema = z.object({
   id: z.string().trim().min(1, "El ID de la obligación es requerido."),
   order: z.number().int().positive("El número de orden debe ser mayor a 0."),
@@ -171,24 +165,10 @@ export const periodFormSchema = z
     travels: z.array(travelRowSchema),
   })
   .superRefine((data, ctx) => {
-    if (!isDateInsideMonth(data.periodStart, data.year, data.month)) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: "La fecha de inicio debe pertenecer al mes y año seleccionados.",
-        path: ["periodStart"],
-      });
-    }
-    if (!isDateInsideMonth(data.periodEnd, data.year, data.month)) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: "La fecha de fin debe pertenecer al mes y año seleccionados.",
-        path: ["periodEnd"],
-      });
-    }
     if (data.periodStart > data.periodEnd) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: "La fecha de fin debe ser igual o posterior a la fecha de inicio.",
+        message: "La fecha de inicio no puede ser posterior a la fecha de fin.",
         path: ["periodEnd"],
       });
     }
@@ -316,39 +296,11 @@ export const generarInformePayloadSchema = z
     originalObligations: z.array(obligationSchema).optional(),
   })
   .superRefine((data, ctx) => {
-    // 1. Validar consistencia de fechas dentro del periodo reportado
-    if (
-      !isDateInsideMonth(
-        data.report.periodStart,
-        data.report.year,
-        data.report.month
-      )
-    ) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: "periodStart debe estar dentro del mes y año reportados.",
-        path: ["report", "periodStart"],
-      });
-    }
-
-    if (
-      !isDateInsideMonth(
-        data.report.periodEnd,
-        data.report.year,
-        data.report.month
-      )
-    ) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: "periodEnd debe estar dentro del mes y año reportados.",
-        path: ["report", "periodEnd"],
-      });
-    }
-
+    // 1. Validar coherencia cronológica del periodo reportado
     if (data.report.periodStart > data.report.periodEnd) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: "periodStart no puede ser mayor que periodEnd.",
+        message: "La fecha de inicio no puede ser posterior a la fecha de fin.",
         path: ["report", "periodEnd"],
       });
     }
