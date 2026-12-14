@@ -10,10 +10,8 @@ import {
   History,
   Sparkles,
   FileSpreadsheet,
-  Download,
   CheckCircle2,
   AlertCircle,
-  Loader2,
 } from "lucide-react";
 import { useWizard } from "@/hooks/use-wizard";
 import { useOffline } from "@/hooks/use-offline";
@@ -153,7 +151,6 @@ function Estacion01PerfilForm({
   const [savedFeedback, setSavedFeedback] = React.useState<string | null>(null);
   const [showObligationsList, setShowObligationsList] = React.useState(false);
   const [isLoadingActions, setIsLoadingActions] = React.useState(false);
-  const [isParsingExcel, setIsParsingExcel] = React.useState(false);
   const [pendingExcelImport, setPendingExcelImport] =
     React.useState<ExcelImportResult | null>(null);
   const [excelToast, setExcelToast] = React.useState<{
@@ -161,7 +158,6 @@ function Estacion01PerfilForm({
     message: string;
     count?: number;
   } | null>(null);
-  const excelInputRef = React.useRef<HTMLInputElement | null>(null);
 
   const hasUserEditedRef = React.useRef(false);
   const profileMetaRef = React.useRef(profile);
@@ -302,7 +298,39 @@ function Estacion01PerfilForm({
   ]);
 
   const handleImportFile = async (file: File) => {
+    const lowerName = file.name.toLowerCase();
+    const isSpreadsheet =
+      lowerName.endsWith(".xlsx") ||
+      lowerName.endsWith(".xls") ||
+      lowerName.endsWith(".csv");
+
+    if (isSpreadsheet) {
+      setIsParsing(true);
+      setExcelToast(null);
+      setSavedFeedback(null);
+      try {
+        const parsed = await parseExcelObligationsFile(file);
+        if (obligations.length > 0) {
+          setPendingExcelImport(parsed);
+        } else {
+          await applyExcelObligations(parsed, "replace");
+        }
+      } catch (err) {
+        setExcelToast({
+          type: "error",
+          message:
+            err instanceof Error
+              ? err.message
+              : "No se pudieron leer las obligaciones desde el archivo seleccionado.",
+        });
+      } finally {
+        setIsParsing(false);
+      }
+      return;
+    }
+
     setIsParsing(true);
+    setExcelToast(null);
     setSavedFeedback(null);
     try {
       const result = await importDocumentHybrid({
@@ -583,35 +611,6 @@ function Estacion01PerfilForm({
     );
   };
 
-  const handleExcelFileChange = async (
-    e: React.ChangeEvent<HTMLInputElement>
-  ) => {
-    const file = e.target.files?.[0];
-    if (excelInputRef.current) excelInputRef.current.value = "";
-    if (!file) return;
-
-    setIsParsingExcel(true);
-    setExcelToast(null);
-    try {
-      const parsed = await parseExcelObligationsFile(file);
-      if (obligations.length > 0) {
-        setPendingExcelImport(parsed);
-      } else {
-        await applyExcelObligations(parsed, "replace");
-      }
-    } catch (err) {
-      setExcelToast({
-        type: "error",
-        message:
-          err instanceof Error
-            ? err.message
-            : "No se pudieron leer las obligaciones desde el archivo seleccionado.",
-      });
-    } finally {
-      setIsParsingExcel(false);
-    }
-  };
-
   const shortSupervisor = supervisorName.trim()
     ? supervisorName
         .trim()
@@ -642,7 +641,7 @@ function Estacion01PerfilForm({
         </StatusPill>
       </div>
 
-      {/* Tarjeta Superior: Importador Inteligente (.docx / .pdf) */}
+      {/* Tarjeta Superior Unificada: Importador Inteligente (.docx, .pdf, .xlsx, .csv) */}
       <ImportReportCard
         contractNumber={contractNumber}
         obligationsCount={obligations.length}
@@ -650,94 +649,41 @@ function Estacion01PerfilForm({
         sourceFileName={sourceFileName}
         isParsing={isParsing}
         onSelectFile={handleImportFile}
+        onDownloadExcelTemplate={downloadExcelObligationsTemplate}
+        feedbackBanner={
+          excelToast ? (
+            <div
+              className={
+                excelToast.type === "success"
+                  ? "flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50/95 px-3.5 py-2.5 text-xs text-emerald-900"
+                  : "flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700"
+              }
+            >
+              <div className="flex items-center gap-2 font-medium">
+                {excelToast.type === "success" ? (
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-[#39A900]" />
+                ) : (
+                  <AlertCircle className="h-4 w-4 shrink-0 text-red-600" />
+                )}
+                <span>{excelToast.message}</span>
+              </div>
+
+              {excelToast.type === "success" && (
+                <Button
+                  asChild
+                  size="sm"
+                  className="h-8 rounded-lg bg-[#39A900] px-3 text-xs font-semibold text-white hover:bg-[#2E8700]"
+                >
+                  <Link href="/app/paso-3">
+                    Ir a Estación 03
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Link>
+                </Button>
+              )}
+            </div>
+          ) : undefined
+        }
       />
-
-      {/* Tarjeta Dedicada: Carga Masiva de Obligaciones desde Excel (.xlsx, .xls, .csv) */}
-      <GlassCard className="mb-6 p-4 sm:p-5">
-        <input
-          ref={excelInputRef}
-          type="file"
-          accept=".xlsx,.xls,.csv"
-          onChange={(e) => void handleExcelFileChange(e)}
-          className="hidden"
-        />
-        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-          <div className="flex items-start gap-3.5">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-emerald-200/80 bg-emerald-50 text-[#2E8700]">
-              <FileSpreadsheet className="h-5 w-5 text-[#39A900]" />
-            </div>
-            <div>
-              <h2 className="text-sm font-bold text-slate-900">
-                Carga Masiva de Obligaciones desde Excel (.xlsx, .xls, .csv)
-              </h2>
-              <p className="mt-0.5 text-xs text-slate-500">
-                Procesamiento 100% local en tu navegador (Ley 1581 de 2012).
-                Detecta automáticamente la columna de obligaciones y acciones.
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-            <Button
-              type="button"
-              disabled={isParsingExcel}
-              onClick={() => excelInputRef.current?.click()}
-              className="min-h-[42px] w-full rounded-xl bg-[#39A900] px-4 text-xs font-semibold text-white shadow-xs hover:bg-[#2E8700] sm:w-auto"
-            >
-              {isParsingExcel ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <FileSpreadsheet className="h-4 w-4" />
-              )}
-              {isParsingExcel
-                ? "Leyendo archivo..."
-                : "Cargar Obligaciones desde Excel (.xlsx)"}
-            </Button>
-
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => downloadExcelObligationsTemplate()}
-              className="min-h-[42px] w-full rounded-xl border-slate-200 bg-white px-3.5 text-xs font-medium text-slate-700 hover:bg-slate-50 sm:w-auto"
-            >
-              <Download className="h-3.5 w-3.5 text-[#39A900]" />
-              Descargar plantilla Excel (.xlsx)
-            </Button>
-          </div>
-        </div>
-
-        {excelToast && (
-          <div
-            className={
-              excelToast.type === "success"
-                ? "mt-3.5 flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50/90 px-3.5 py-2.5 text-xs text-emerald-900"
-                : "mt-3.5 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700"
-            }
-          >
-            <div className="flex items-center gap-2 font-medium">
-              {excelToast.type === "success" ? (
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-[#39A900]" />
-              ) : (
-                <AlertCircle className="h-4 w-4 shrink-0 text-red-600" />
-              )}
-              <span>{excelToast.message}</span>
-            </div>
-
-            {excelToast.type === "success" && (
-              <Button
-                asChild
-                size="sm"
-                className="h-8 rounded-lg bg-[#39A900] px-3 text-xs font-semibold text-white hover:bg-[#2E8700]"
-              >
-                <Link href="/app/paso-3">
-                  Ir a Estación 03
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </Link>
-              </Button>
-            )}
-          </div>
-        )}
-      </GlassCard>
 
       {/* Panel colapsable/scrollable de Responsabilidades / Obligaciones Extraídas */}
       {obligations.length > 0 && (

@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { FileText, Sparkles, Check, Loader2 } from "lucide-react";
+import { FileText, Sparkles, Check, Loader2, Download } from "lucide-react";
 import { ActionButton, StatusPill } from "@/components/atoms";
 import { cn } from "@/components/ui/cn";
 
@@ -12,6 +12,8 @@ export interface ImportReportCardProps {
   sourceFileName: string | null;
   isParsing: boolean;
   onSelectFile: (file: File) => void;
+  onDownloadExcelTemplate?: () => void;
+  feedbackBanner?: React.ReactNode;
 }
 
 export function ImportReportCard({
@@ -21,6 +23,8 @@ export function ImportReportCard({
   sourceFileName,
   isParsing,
   onSelectFile,
+  onDownloadExcelTemplate,
+  feedbackBanner,
 }: ImportReportCardProps) {
   const [isDragging, setIsDragging] = React.useState(false);
   const [isHovering, setIsHovering] = React.useState(false);
@@ -119,11 +123,11 @@ export function ImportReportCard({
 
           <div>
             <h2 className="text-sm font-bold text-slate-900">
-              Importar último Informe (.docx o .pdf)
+              Importar Informe o Obligaciones (.docx, .pdf, .xlsx)
             </h2>
             <p className="mt-0.5 text-xs text-slate-500">
-              Extracción neuronal automática de cláusulas, número de contrato y
-              obligaciones.
+              Extracción automática de contrato, obligaciones y acciones
+              realizadas (100 % local en tu navegador).
             </p>
 
             <div className="mt-2.5 flex flex-wrap items-center gap-2">
@@ -161,14 +165,29 @@ export function ImportReportCard({
           </div>
         </div>
 
-        <div className="w-full shrink-0 sm:w-auto" onClick={(e) => e.stopPropagation()}>
+        <div
+          className="flex w-full shrink-0 flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center"
+          onClick={(e) => e.stopPropagation()}
+        >
           <input
             ref={fileInputRef}
             type="file"
-            accept=".docx,.pdf,.txt,.md"
+            accept=".docx,.pdf,.xlsx,.xls,.csv,.txt,.md"
             onChange={handleFileChange}
             className="hidden"
           />
+
+          {onDownloadExcelTemplate && (
+            <button
+              type="button"
+              onClick={onDownloadExcelTemplate}
+              className="inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-600 transition hover:border-[#39A900]/40 hover:text-[#39A900] cursor-pointer sm:min-h-0 sm:w-auto"
+            >
+              <Download className="h-3.5 w-3.5 text-[#39A900]" />
+              Plantilla Excel (.xlsx)
+            </button>
+          )}
+
           <ActionButton
             type="button"
             variant="ai"
@@ -185,6 +204,15 @@ export function ImportReportCard({
           </ActionButton>
         </div>
       </div>
+
+      {feedbackBanner && (
+        <div
+          className="relative z-10 mt-3.5"
+          onClick={(e) => e.stopPropagation()}
+        >
+          {feedbackBanner}
+        </div>
+      )}
     </section>
   );
 }

@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { useWizard } from "@/hooks/use-wizard";
 import { periodFormSchema } from "@/lib/validators/informeSchema";
-import { StationEyebrow } from "@/components/atoms";
+import { StationEyebrow, StatusPill } from "@/components/atoms";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -220,19 +220,24 @@ function Estacion02PeriodoForm({
   };
 
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-6 pt-2 sm:space-y-7 sm:pt-4">
-      {/* Cabecera Centrada */}
-      <div className="text-center">
-        <StationEyebrow accent="sena" className="text-xs tracking-wider">
-          ESTACIÓN 02 • VENTANA TEMPORAL
-        </StationEyebrow>
-        <h1 className="mt-1.5 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl lg:text-4xl">
-          Parámetros del Periodo Mensual
-        </h1>
-        <p className="mx-auto mt-2 max-w-2xl text-sm text-slate-500 sm:text-base">
-          Configura las fechas de ejecución, seguridad social y desplazamientos
-          que alimentarán el encabezado oficial GCCON-F-087 V3.
-        </p>
+    <div className="w-full space-y-6">
+      {/* Cabecera de Estación 02 alineada a la izquierda igual que Estación 01 */}
+      <div className="mb-4 flex flex-col items-start justify-between gap-2 sm:flex-row sm:items-end sm:gap-4">
+        <div className="text-left">
+          <StationEyebrow accent="sena">
+            ESTACIÓN 02 • VENTANA TEMPORAL
+          </StationEyebrow>
+          <h1 className="mt-0.5 text-left text-xl font-bold tracking-tight text-slate-900 sm:text-[22px]">
+            Parámetros del Periodo Mensual
+          </h1>
+          <p className="mt-1 text-left text-sm text-slate-500">
+            Configura las fechas de ejecución, seguridad social y desplazamientos
+            que alimentarán el encabezado oficial GCCON-F-087 V3.
+          </p>
+        </div>
+        <StatusPill variant="neutral" mono className="shrink-0 px-3 py-1">
+          Formato GCCON-F-087 V3
+        </StatusPill>
       </div>
 
       {/* Tarjeta Central Amplia */}
