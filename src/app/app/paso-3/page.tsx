@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import {
   Lock,
+  Unlock,
   Sparkles,
   History,
   Plus,
@@ -15,7 +16,6 @@ import {
   ImagePlus,
   Ban,
   AlertCircle,
-  Check,
   Undo2,
 } from "lucide-react";
 import { useWizard } from "@/hooks/use-wizard";
@@ -177,7 +177,7 @@ export default function Estacion03TarjetasPage() {
     type: "error" | "info";
     message: string;
   } | null>(null);
-  const [editableNewObIds, setEditableNewObIds] = React.useState<
+  const [clauseLockById, setClauseLockById] = React.useState<
     Record<string, boolean>
   >({});
   const [preAiDrafts, setPreAiDrafts] = React.useState<Record<string, string>>(
@@ -284,7 +284,7 @@ export default function Estacion03TarjetasPage() {
       },
     ];
     await persistObligations(nextObligations);
-    setEditableNewObIds((prev) => ({ ...prev, [newId]: true }));
+    setClauseLockById((prev) => ({ ...prev, [newId]: false }));
     setActiveIndex(nextObligations.length - 1);
   };
 
@@ -527,7 +527,9 @@ export default function Estacion03TarjetasPage() {
     prevResponse?.actionsText?.trim() ||
     profile.referenceActions?.[currentObligation.order]?.trim() ||
     "";
-  const isLiteralEditable = Boolean(editableNewObIds[currentObligation.id]);
+  const isClauseLocked =
+    clauseLockById[currentObligation.id] ??
+    currentObligation.literal.trim().length > 0;
 
   const completedCount = obligations.filter((ob) => {
     const r = getResponse(ob.id);
@@ -950,27 +952,28 @@ export default function Estacion03TarjetasPage() {
                 <span className="rounded-full border border-emerald-200/80 bg-emerald-50 px-3.5 py-1 text-sm font-bold text-emerald-700">
                   Obligación {String(currentObligation.order).padStart(2, "0")}
                 </span>
-                {isLiteralEditable ? (
+                {!isClauseLocked ? (
                   <button
                     type="button"
                     onClick={() =>
-                      setEditableNewObIds((prev) => ({
+                      setClauseLockById((prev) => ({
                         ...prev,
-                        [currentObligation.id]: false,
+                        [currentObligation.id]: true,
                       }))
                     }
+                    title="Clic para bloquear esta cláusula como solo lectura"
                     className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 cursor-pointer"
                   >
-                    <Check className="h-3 w-3 text-[#39A900]" />
+                    <Unlock className="h-3 w-3 text-[#39A900]" />
                     Bloquear cláusula
                   </button>
                 ) : (
                   <button
                     type="button"
                     onClick={() =>
-                      setEditableNewObIds((prev) => ({
+                      setClauseLockById((prev) => ({
                         ...prev,
-                        [currentObligation.id]: true,
+                        [currentObligation.id]: false,
                       }))
                     }
                     title="Clic para desbloquear y modificar esta obligación"
@@ -1012,13 +1015,19 @@ export default function Estacion03TarjetasPage() {
               </div>
             </div>
 
-            {/* Texto literal de la obligación contractual (solo lectura tras configuración) */}
+            {/* Texto literal de la obligación contractual */}
             <textarea
               rows={3}
-              readOnly={!isLiteralEditable}
+              readOnly={isClauseLocked}
+              disabled={isClauseLocked}
               value={currentObligation.literal}
               onChange={(e) => {
-                if (!isLiteralEditable) return;
+                if (isClauseLocked) return;
+                setClauseLockById((prev) =>
+                  prev[currentObligation.id] === false
+                    ? prev
+                    : { ...prev, [currentObligation.id]: false }
+                );
                 void handleUpdateObligationLiteral(
                   currentObligation.id,
                   e.target.value
@@ -1027,9 +1036,9 @@ export default function Estacion03TarjetasPage() {
               placeholder="Escribe o pega aquí el texto literal de esta obligación contractual..."
               className={cn(
                 "w-full resize-y rounded-2xl border p-3.5 text-sm leading-relaxed outline-none transition-all",
-                isLiteralEditable
+                !isClauseLocked
                   ? "border-emerald-300 bg-white text-slate-900 focus:border-[#39A900] focus:ring-2 focus:ring-[#39A900]/15"
-                  : "cursor-default border-slate-200/90 bg-slate-50/90 text-slate-700"
+                  : "cursor-not-allowed select-all border-slate-200/90 bg-slate-50 text-slate-600"
               )}
             />
 
