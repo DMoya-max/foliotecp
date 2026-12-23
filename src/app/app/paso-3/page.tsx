@@ -37,9 +37,12 @@ import {
   validateUploadedFile,
 } from "@/lib/validators/informeSchema";
 import { Switch } from "@/components/ui/switch";
-import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
-import { OrbitStepButton, EvidenceToolbar } from "@/components/molecules";
+import {
+  OrbitStepButton,
+  EvidenceToolbar,
+  ControlledStableTextarea,
+} from "@/components/molecules";
 import {
   ImageEditor,
   type EditedImageResult,
@@ -216,7 +219,10 @@ export default function Estacion03TarjetasPage() {
     };
   }, [editorSourceUrl]);
 
-  const obligations = profile?.obligations ?? [];
+  const obligations = React.useMemo(
+    () => profile?.obligations ?? [],
+    [profile?.obligations]
+  );
   const safeActiveIndex = Math.min(
     activeIndex,
     Math.max(0, obligations.length - 1)
@@ -362,148 +368,35 @@ export default function Estacion03TarjetasPage() {
     [updateActiveReport]
   );
 
-  // Estado local inmediato + sincronización protegida contra foco (evita salto del cursor en Dexie useLiveQuery)
-  const currentObId = currentObligation?.id ?? null;
-  const storedActionsText = currentObId ? getResponse(currentObId).actionsText : "";
-  const storedLiteralText = currentObligation?.literal ?? "";
+  // Sincronización controlada de borradores y contadores para refrescar ControlledStableTextarea tras acciones de IA
+  const [draftActionsByOb, setDraftActionsByOb] = React.useState<
+    Record<string, string>
+  >({});
+  const [actionsSyncNonce, setActionsSyncNonce] = React.useState(0);
+  const [evidenceSyncNonce, setEvidenceSyncNonce] = React.useState(0);
 
-  const [draftActions, setDraftActions] = React.useState(storedActionsText);
-  const [draftLiteral, setDraftLiteral] = React.useState(storedLiteralText);
-
-  const actionsTextareaRef = React.useRef<HTMLTextAreaElement | null>(null);
-  const literalTextareaRef = React.useRef<HTMLTextAreaElement | null>(null);
-  const actionsSaveTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(
-    null
+  const handleUpdateEvidenceMeta = React.useCallback(
+    async (obId: string, evId: string, patch: Partial<Evidence>) => {
+      await updateActiveReport((prev) => {
+        const existing = prev.responses[obId];
+        if (!existing) return prev;
+        const nextEvs = existing.evidences.map((ev) =>
+          ev.id === evId ? { ...ev, ...patch } : ev
+        );
+        return {
+          ...prev,
+          responses: {
+            ...prev.responses,
+            [obId]: {
+              ...existing,
+              evidences: nextEvs,
+            },
+          },
+        };
+      });
+    },
+    [updateActiveReport]
   );
-  const literalSaveTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(
-    null
-  );
-  const pendingActionsRef = React.useRef<{ obId: string; text: string } | null>(
-    null
-  );
-  const pendingLiteralRef = React.useRef<{ obId: string; text: string } | null>(
-    null
-  );
-  const lastSyncedActionsObIdRef = React.useRef<string | null>(null);
-  const lastSyncedLiteralObIdRef = React.useRef<string | null>(null);
-
-  const flushPendingActions = React.useCallback(() => {
-    if (actionsSaveTimerRef.current) {
-      clearTimeout(actionsSaveTimerRef.current);
-      actionsSaveTimerRef.current = null;
-    }
-    const pending = pendingActionsRef.current;
-    if (pending) {
-      pendingActionsRef.current = null;
-      void persistActionsText(pending.obId, pending.text);
-    }
-  }, [persistActionsText]);
-
-  const flushPendingLiteral = React.useCallback(() => {
-    if (literalSaveTimerRef.current) {
-      clearTimeout(literalSaveTimerRef.current);
-      literalSaveTimerRef.current = null;
-    }
-    const pending = pendingLiteralRef.current;
-    if (pending) {
-      pendingLiteralRef.current = null;
-      void handleUpdateObligationLiteral(pending.obId, pending.text);
-    }
-  }, [handleUpdateObligationLiteral]);
-
-  // Sincronización segura de Acciones Realizadas (solo al cambiar de obligación o sin foco activo)
-  React.useEffect(() => {
-    if (!currentObId) return;
-    const switchedObligation = lastSyncedActionsObIdRef.current !== currentObId;
-
-    if (switchedObligation) {
-      flushPendingActions();
-      lastSyncedActionsObIdRef.current = currentObId;
-      setDraftActions(storedActionsText);
-      return;
-    }
-
-    const isFocused =
-      typeof document !== "undefined" &&
-      document.activeElement === actionsTextareaRef.current;
-    if (!isFocused && pendingActionsRef.current?.obId !== currentObId) {
-      setDraftActions(storedActionsText);
-    }
-  }, [currentObId, storedActionsText, flushPendingActions]);
-
-  // Sincronización segura de Cláusula Literal (solo al cambiar de obligación o sin foco activo)
-  React.useEffect(() => {
-    if (!currentObId) return;
-    const switchedObligation = lastSyncedLiteralObIdRef.current !== currentObId;
-
-    if (switchedObligation) {
-      flushPendingLiteral();
-      lastSyncedLiteralObIdRef.current = currentObId;
-      setDraftLiteral(storedLiteralText);
-      return;
-    }
-
-    const isFocused =
-      typeof document !== "undefined" &&
-      document.activeElement === literalTextareaRef.current;
-    if (!isFocused && pendingLiteralRef.current?.obId !== currentObId) {
-      setDraftLiteral(storedLiteralText);
-    }
-  }, [currentObId, storedLiteralText, flushPendingLiteral]);
-
-  // Guardar cualquier borrador pendiente al desmontar
-  React.useEffect(() => {
-    return () => {
-      if (actionsSaveTimerRef.current) {
-        clearTimeout(actionsSaveTimerRef.current);
-      }
-      if (literalSaveTimerRef.current) {
-        clearTimeout(literalSaveTimerRef.current);
-      }
-      const pendingAct = pendingActionsRef.current;
-      if (pendingAct) {
-        pendingActionsRef.current = null;
-        void persistActionsText(pendingAct.obId, pendingAct.text);
-      }
-      const pendingLit = pendingLiteralRef.current;
-      if (pendingLit) {
-        pendingLiteralRef.current = null;
-        void handleUpdateObligationLiteral(pendingLit.obId, pendingLit.text);
-      }
-    };
-  }, [persistActionsText, handleUpdateObligationLiteral]);
-
-  const handleDraftActionsChange = (obId: string, nextText: string) => {
-    setDraftActions(nextText);
-    pendingActionsRef.current = { obId, text: nextText };
-    if (actionsSaveTimerRef.current) {
-      clearTimeout(actionsSaveTimerRef.current);
-    }
-    actionsSaveTimerRef.current = setTimeout(() => {
-      const pending = pendingActionsRef.current;
-      actionsSaveTimerRef.current = null;
-      if (pending && pending.obId === obId) {
-        pendingActionsRef.current = null;
-        void persistActionsText(pending.obId, pending.text);
-      }
-    }, 300);
-  };
-
-  const handleDraftLiteralChange = (obId: string, nextText: string) => {
-    setDraftLiteral(nextText);
-    pendingLiteralRef.current = { obId, text: nextText };
-    if (literalSaveTimerRef.current) {
-      clearTimeout(literalSaveTimerRef.current);
-    }
-    literalSaveTimerRef.current = setTimeout(() => {
-      const pending = pendingLiteralRef.current;
-      literalSaveTimerRef.current = null;
-      if (pending && pending.obId === obId) {
-        pendingLiteralRef.current = null;
-        void handleUpdateObligationLiteral(pending.obId, pending.text);
-      }
-    }, 300);
-  };
 
   const annexMappings = React.useMemo(() => {
     if (!profile || !activeReport) return [];
@@ -705,22 +598,23 @@ export default function Estacion03TarjetasPage() {
     return !r.executed || r.actionsText.trim().length >= 15;
   }).length;
 
-  const hasUserDraft = draftActions.trim().length > 0;
+  const effectiveActionsText =
+    draftActionsByOb[currentObligation.id] ?? currentResponse.actionsText;
+  const hasUserDraft = effectiveActionsText.trim().length > 0;
   const previousUserDraft = preAiDrafts[currentObligation.id];
 
   const handleUndoAi = async () => {
     if (previousUserDraft === undefined) return;
-    if (actionsSaveTimerRef.current) {
-      clearTimeout(actionsSaveTimerRef.current);
-      actionsSaveTimerRef.current = null;
-    }
-    pendingActionsRef.current = null;
-    setDraftActions(previousUserDraft);
+    setDraftActionsByOb((prev) => ({
+      ...prev,
+      [currentObligation.id]: previousUserDraft,
+    }));
     await saveResponse({
       ...currentResponse,
       actionsText: previousUserDraft,
       aiNormalized: false,
     });
+    setActionsSyncNonce((n) => n + 1);
     setPreAiDrafts((prev) => {
       const next = { ...prev };
       delete next[currentObligation.id];
@@ -732,19 +626,15 @@ export default function Estacion03TarjetasPage() {
   const handleRedactarIA = async () => {
     setIsAiWriting(true);
     setAiFeedback(null);
-    if (actionsSaveTimerRef.current) {
-      clearTimeout(actionsSaveTimerRef.current);
-      actionsSaveTimerRef.current = null;
-    }
-    pendingActionsRef.current = null;
-    const existingText = draftActions.trim();
+    const currentText = effectiveActionsText;
+    const existingText = currentText.trim();
     const modo: "complementar" | "generar" =
       existingText.length > 0 ? "complementar" : "generar";
 
     if (existingText.length > 0) {
       setPreAiDrafts((prev) => ({
         ...prev,
-        [currentObligation.id]: draftActions,
+        [currentObligation.id]: currentText,
       }));
     }
 
@@ -753,17 +643,30 @@ export default function Estacion03TarjetasPage() {
         try {
           const result = await redactarAccionContractual({
             apiKey: geminiApiKey,
-            obligacionLiteral: currentObligation.literal,
+            obligacionLiteral: currentObligation.literal ?? "",
             notasCrudas: existingText,
             modo,
             referenciaMesAnterior: referenceActionText || undefined,
           });
-          setDraftActions(result.accion_redactada);
+          const finalText = result.accion_redactada?.trim();
+          if (!finalText) {
+            setAiFeedback({
+              type: "error",
+              message:
+                "La IA devolvió una respuesta vacía. Tu texto actual se conservó intacto.",
+            });
+            return;
+          }
+          setDraftActionsByOb((prev) => ({
+            ...prev,
+            [currentObligation.id]: finalText,
+          }));
           await saveResponse({
             ...currentResponse,
-            actionsText: result.accion_redactada,
+            actionsText: finalText,
             aiNormalized: true,
           });
+          setActionsSyncNonce((n) => n + 1);
           setAiFeedback({
             type: "info",
             message:
@@ -777,24 +680,35 @@ export default function Estacion03TarjetasPage() {
             type: "error",
             message:
               err instanceof Error
-                ? err.message
-                : "No se pudo consultar Gemini 3.5 Flash Lite.",
+                ? `${err.message} Tu texto actual se conservó intacto.`
+                : "No se pudo consultar Gemini. Tu texto actual se conservó intacto.",
           });
           return;
         }
       }
 
       if (isOffline) {
-        const cleanOb = currentObligation.literal.trim().replace(/\.$/, "");
-        const loweredOb = cleanOb.charAt(0).toLowerCase() + cleanOb.slice(1);
+        const cleanOb = (currentObligation.literal ?? "").trim().replace(/\.$/, "");
+        const loweredOb = cleanOb
+          ? cleanOb.charAt(0).toLowerCase() + cleanOb.slice(1)
+          : "las obligaciones contractuales asignadas";
         const out = existingText
           ? `${existingText.replace(/[.]+$/, "")}, en cumplimiento de ${loweredOb}.`
           : `Se ejecutaron las actividades técnicas orientadas a ${loweredOb}.`;
-        setDraftActions(out);
+        setDraftActionsByOb((prev) => ({
+          ...prev,
+          [currentObligation.id]: out,
+        }));
         await saveResponse({
           ...currentResponse,
           actionsText: out,
           aiNormalized: true,
+        });
+        setActionsSyncNonce((n) => n + 1);
+        setAiFeedback({
+          type: "info",
+          message:
+            "Sin conexión: se aplicó redacción técnica local sin perder tu borrador.",
         });
         return;
       }
@@ -805,26 +719,51 @@ export default function Estacion03TarjetasPage() {
         body: JSON.stringify({
           action: "normalize",
           draftText: existingText,
-          obligationLiteral: currentObligation.literal,
+          obligationLiteral: currentObligation.literal ?? "",
           obligationOrder: currentObligation.order,
         }),
       });
-      const data = (await res.json()) as { normalizedText?: string };
-      if (data.normalizedText) {
-        setDraftActions(data.normalizedText);
-        await saveResponse({
-          ...currentResponse,
-          actionsText: data.normalizedText,
-          aiNormalized: true,
-        });
+      if (!res.ok) {
         setAiFeedback({
-          type: "info",
+          type: "error",
           message:
-            modo === "complementar"
-              ? "Se complementó tu texto manteniendo lo que ya habías escrito."
-              : "Se generó una redacción base a partir de la obligación.",
+            "El asistente local no pudo procesar la solicitud. Tu texto se conservó intacto.",
         });
+        return;
       }
+      const data = (await res.json()) as { normalizedText?: string };
+      const normalized = data.normalizedText?.trim();
+      if (!normalized) {
+        setAiFeedback({
+          type: "error",
+          message:
+            "No se recibió texto sugerido. Tu borrador actual se conservó intacto.",
+        });
+        return;
+      }
+      setDraftActionsByOb((prev) => ({
+        ...prev,
+        [currentObligation.id]: normalized,
+      }));
+      await saveResponse({
+        ...currentResponse,
+        actionsText: normalized,
+        aiNormalized: true,
+      });
+      setActionsSyncNonce((n) => n + 1);
+      setAiFeedback({
+        type: "info",
+        message:
+          modo === "complementar"
+            ? "Se complementó tu texto manteniendo lo que ya habías escrito (asistente local). Conecta tu API Key de Gemini para redacción avanzada."
+            : "Se generó una redacción base a partir de la obligación (asistente local).",
+      });
+    } catch {
+      setAiFeedback({
+        type: "error",
+        message:
+          "No se pudo conectar con el servicio de asistencia. Tu texto se conservó intacto.",
+      });
     } finally {
       setIsAiWriting(false);
     }
@@ -833,18 +772,17 @@ export default function Estacion03TarjetasPage() {
   const handleReusePrevious = async () => {
     if (!referenceActionText) return;
     setAiFeedback(null);
-    if (actionsSaveTimerRef.current) {
-      clearTimeout(actionsSaveTimerRef.current);
-      actionsSaveTimerRef.current = null;
-    }
-    pendingActionsRef.current = null;
-    setDraftActions(referenceActionText);
+    setDraftActionsByOb((prev) => ({
+      ...prev,
+      [currentObligation.id]: referenceActionText,
+    }));
     await saveResponse({
       ...currentResponse,
       executed: prevResponse?.executed ?? true,
       actionsText: referenceActionText,
       aiNormalized: prevResponse?.aiNormalized ?? false,
     });
+    setActionsSyncNonce((n) => n + 1);
   };
 
   const triggerFilePicker = (target: {
@@ -1019,16 +957,6 @@ export default function Estacion03TarjetasPage() {
     await saveResponse({ ...currentResponse, evidences: nextEvs });
   };
 
-  const handleUpdateEvidenceMeta = async (
-    evId: string,
-    patch: Partial<Evidence>
-  ) => {
-    const nextEvs = currentResponse.evidences.map((ev) =>
-      ev.id === evId ? { ...ev, ...patch } : ev
-    );
-    await saveResponse({ ...currentResponse, evidences: nextEvs });
-  };
-
   const handleAutoDescribeEvidence = async (ev: Evidence, idx: number) => {
     const annexCode =
       currentResponse.evidences.length === 1
@@ -1044,13 +972,20 @@ export default function Estacion03TarjetasPage() {
           apiKey: geminiApiKey,
           imageBase64: data,
           mimeType,
-          obligacionLiteral: currentObligation.literal,
-          accionRealizada: currentResponse.actionsText,
+          obligacionLiteral: currentObligation.literal ?? "",
+          accionRealizada: effectiveActionsText ?? "",
           codigoAnexo: annexCode,
         });
-        await handleUpdateEvidenceMeta(ev.id, {
-          label: result.etiqueta_tabla,
-          description: result.pie_de_foto,
+        const nextLabel = result.etiqueta_tabla?.trim() || ev.label;
+        const nextDescription = result.pie_de_foto?.trim() || ev.description;
+        await handleUpdateEvidenceMeta(currentObligation.id, ev.id, {
+          label: nextLabel,
+          description: nextDescription,
+        });
+        setEvidenceSyncNonce((n) => n + 1);
+        setAiFeedback({
+          type: "info",
+          message: `Descripción visual actualizada para ${annexCode}.`,
         });
         return;
       } catch (err) {
@@ -1058,8 +993,8 @@ export default function Estacion03TarjetasPage() {
           type: "error",
           message:
             err instanceof Error
-              ? err.message
-              : "Error analizando evidencia con Gemini Vision.",
+              ? `${err.message} La descripción actual se conservó intacta.`
+              : "Error analizando evidencia con Gemini Vision. La descripción actual se conservó intacta.",
         });
         return;
       } finally {
@@ -1067,13 +1002,25 @@ export default function Estacion03TarjetasPage() {
       }
     }
 
-    const snippet = currentObligation.literal.slice(0, 75).trim();
-    await handleUpdateEvidenceMeta(ev.id, {
-      label:
-        ev.label && !ev.label.startsWith("Evidencia ")
-          ? ev.label
-          : `Soporte Obligación ${currentObligation.order}.${idx + 1}`,
-      description: `Registro documental verificado correspondiente a: ${snippet}...`,
+    const snippet = (currentObligation.literal ?? "").slice(0, 75).trim();
+    const fallbackLabel =
+      ev.label && !ev.label.startsWith("Evidencia ")
+        ? ev.label
+        : `Soporte Obligación ${currentObligation.order}.${idx + 1}`;
+    const fallbackDescription = snippet
+      ? `Registro documental verificado correspondiente a: ${snippet}...`
+      : ev.description || `Soporte visual de la obligación #${currentObligation.order}.`;
+
+    await handleUpdateEvidenceMeta(currentObligation.id, ev.id, {
+      label: fallbackLabel,
+      description: fallbackDescription,
+    });
+    setEvidenceSyncNonce((n) => n + 1);
+    setAiFeedback({
+      type: "info",
+      message: isOffline
+        ? `Sin conexión: se aplicó pie de foto local para ${annexCode}.`
+        : `Pie de foto sugerido localmente para ${annexCode}. Configura tu API Key de Gemini para análisis visual de la captura.`,
     });
   };
 
@@ -1208,22 +1155,27 @@ export default function Estacion03TarjetasPage() {
             </div>
 
             {/* Texto literal de la obligación contractual */}
-            <textarea
-              ref={literalTextareaRef}
+            <ControlledStableTextarea
+              entityKey={`${currentObligation.id}:literal`}
               rows={3}
               readOnly={isClauseLocked}
               disabled={isClauseLocked}
-              value={draftLiteral}
-              onChange={(e) => {
+              value={currentObligation.literal}
+              onDraftChange={() => {
                 if (isClauseLocked) return;
                 setClauseLockById((prev) =>
                   prev[currentObligation.id] === false
                     ? prev
                     : { ...prev, [currentObligation.id]: false }
                 );
-                handleDraftLiteralChange(currentObligation.id, e.target.value);
               }}
-              onBlur={flushPendingLiteral}
+              onCommit={(nextText) => {
+                if (isClauseLocked) return;
+                return handleUpdateObligationLiteral(
+                  currentObligation.id,
+                  nextText
+                );
+              }}
               placeholder="Escribe o pega aquí el texto literal de esta obligación contractual..."
               className={cn(
                 "w-full resize-y rounded-2xl border p-3.5 text-sm leading-relaxed outline-none transition-all",
@@ -1325,19 +1277,22 @@ export default function Estacion03TarjetasPage() {
                   </div>
                 )}
 
-                <Textarea
-                  ref={actionsTextareaRef}
+                <ControlledStableTextarea
+                  entityKey={`${currentObligation.id}:actions`}
                   rows={5}
-                  value={draftActions}
-                  onChange={(e) =>
-                    handleDraftActionsChange(
-                      currentObligation.id,
-                      e.target.value
-                    )
+                  value={currentResponse.actionsText}
+                  syncNonce={actionsSyncNonce}
+                  onDraftChange={(nextText) =>
+                    setDraftActionsByOb((prev) => ({
+                      ...prev,
+                      [currentObligation.id]: nextText,
+                    }))
                   }
-                  onBlur={flushPendingActions}
+                  onCommit={(nextText) =>
+                    persistActionsText(currentObligation.id, nextText)
+                  }
                   placeholder="Describe en primera persona y tiempo pasado las actividades concretas realizadas durante este periodo..."
-                  className="min-h-[130px] rounded-xl border-slate-200 bg-white text-base leading-relaxed text-slate-900"
+                  className="flex min-h-[130px] w-full resize-y rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-base leading-relaxed text-slate-900 outline-none transition-all placeholder:text-slate-400 focus:border-[#39A900] focus:ring-2 focus:ring-[#39A900]/15"
                 />
               </div>
 
@@ -1465,13 +1420,17 @@ export default function Estacion03TarjetasPage() {
                               <label className="block text-xs font-semibold text-slate-600">
                                 Etiqueta corta para tabla
                               </label>
-                              <textarea
+                              <ControlledStableTextarea
+                                entityKey={`${ev.id}:label`}
                                 rows={2}
                                 value={ev.label}
-                                onChange={(e) =>
-                                  void handleUpdateEvidenceMeta(ev.id, {
-                                    label: e.target.value,
-                                  })
+                                syncNonce={evidenceSyncNonce}
+                                onCommit={(nextText) =>
+                                  handleUpdateEvidenceMeta(
+                                    currentObligation.id,
+                                    ev.id,
+                                    { label: nextText }
+                                  )
                                 }
                                 placeholder="Ej. Captura de GitHub (Plataforma donde reposa el código)"
                                 className="min-h-[60px] w-full resize-y whitespace-normal break-words rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm leading-relaxed text-slate-800 outline-none transition-all focus:border-[#39A900] focus:ring-2 focus:ring-[#39A900]/15"
@@ -1505,13 +1464,17 @@ export default function Estacion03TarjetasPage() {
                                 </button>
                               </div>
                               <div className="relative">
-                                <textarea
+                                <ControlledStableTextarea
+                                  entityKey={`${ev.id}:description`}
                                   rows={3}
                                   value={ev.description}
-                                  onChange={(e) =>
-                                    void handleUpdateEvidenceMeta(ev.id, {
-                                      description: e.target.value,
-                                    })
+                                  syncNonce={evidenceSyncNonce}
+                                  onCommit={(nextText) =>
+                                    handleUpdateEvidenceMeta(
+                                      currentObligation.id,
+                                      ev.id,
+                                      { description: nextText }
+                                    )
                                   }
                                   placeholder="Ej. Seguimiento continuo a las actividades desarrolladas en la Unidad de Servicios Tecnológicos (UST) y Tecnoparque..."
                                   className="min-h-[78px] w-full resize-y whitespace-normal break-words rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 pr-12 text-sm leading-relaxed text-slate-800 outline-none transition-all focus:border-[#39A900] focus:ring-2 focus:ring-[#39A900]/15"
@@ -1599,9 +1562,13 @@ export default function Estacion03TarjetasPage() {
                                     )
                                   }
                                   onToggleFrame={() =>
-                                    void handleUpdateEvidenceMeta(ev.id, {
-                                      frameStyle: !framed,
-                                    })
+                                    void handleUpdateEvidenceMeta(
+                                      currentObligation.id,
+                                      ev.id,
+                                      {
+                                        frameStyle: !framed,
+                                      }
+                                    )
                                   }
                                 />
 

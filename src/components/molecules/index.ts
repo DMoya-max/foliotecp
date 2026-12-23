@@ -11,3 +11,7 @@ export {
   EvidenceToolbar,
   type EvidenceToolbarProps,
 } from "./EvidenceToolbar";
+export {
+  ControlledStableTextarea,
+  type ControlledStableTextareaProps,
+} from "./ControlledStableTextarea";

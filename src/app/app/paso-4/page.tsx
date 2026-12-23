@@ -203,10 +203,37 @@ export default function Estacion04VistaPreviaPage() {
             type: "error",
             message:
               err instanceof Error
-                ? err.message
-                : "No se pudo ejecutar la auditoría con Gemini 2.5 Flash.",
+                ? `${err.message} Se ejecutará verificación estructural local.`
+                : "No se pudo ejecutar la auditoría con Gemini. Se ejecutará verificación estructural local.",
           });
         }
+      }
+
+      if (isOffline) {
+        const localPassed =
+          Boolean(profile.fullName && profile.contractNumber) &&
+          Boolean(profile.signatureBlob) &&
+          Boolean(activeReport.socialSecurityNumber) &&
+          missingObligations.length === 0;
+        setAiAuditResult({
+          aprobado: localPassed,
+          hallazgos: [
+            {
+              obligacion_id: "GENERAL",
+              severidad: localPassed ? "info" : "warning",
+              mensaje: localPassed
+                ? "Auditoría offline completada: estructura lista para exportación local."
+                : `Revisión offline: hay ${missingObligations.length} obligación(es) pendiente(s) o datos incompletos en el encabezado.`,
+            },
+          ],
+        });
+        setAuditTimestamp(
+          new Date().toLocaleTimeString("es-CO", {
+            hour: "2-digit",
+            minute: "2-digit",
+          })
+        );
+        return;
       }
 
       const res = await fetch("/api/ai", {
@@ -244,6 +271,12 @@ export default function Estacion04VistaPreviaPage() {
             severidad: data.passed ? "info" : "warning",
             mensaje: msg,
           })),
+        });
+      } else {
+        setExportFeedback({
+          type: "error",
+          message:
+            "No se pudo completar la auditoría en el servidor. Tus datos permanecen guardados localmente.",
         });
       }
 

@@ -35,35 +35,55 @@ export interface InstallPwaButtonProps {
   className?: string;
 }
 
+const noopSubscribe = () => () => {};
+
+function subscribeStandalone(callback: () => void) {
+  const mediaQuery = window.matchMedia("(display-mode: standalone)");
+  mediaQuery.addEventListener?.("change", callback);
+  window.addEventListener("appinstalled", callback);
+  return () => {
+    mediaQuery.removeEventListener?.("change", callback);
+    window.removeEventListener("appinstalled", callback);
+  };
+}
+
+function getStandaloneSnapshot() {
+  return (
+    window.matchMedia("(display-mode: standalone)").matches ||
+    window.navigator.standalone === true
+  );
+}
+
 export function InstallPwaButton({
   variant = "hero",
   className,
 }: InstallPwaButtonProps) {
-  const [mounted, setMounted] = React.useState(false);
-  const [isStandalone, setIsStandalone] = React.useState(false);
-  const [isIos, setIsIos] = React.useState(false);
+  const mounted = React.useSyncExternalStore(
+    noopSubscribe,
+    () => true,
+    () => false
+  );
+  const isStandaloneFromEnv = React.useSyncExternalStore(
+    subscribeStandalone,
+    getStandaloneSnapshot,
+    () => false
+  );
+  const isIos = React.useSyncExternalStore(
+    noopSubscribe,
+    () => /iphone|ipad|ipod/i.test(window.navigator.userAgent),
+    () => false
+  );
+
+  const [installedNow, setInstalledNow] = React.useState(false);
   const [deferredPrompt, setDeferredPrompt] =
-    React.useState<BeforeInstallPromptEvent | null>(null);
+    React.useState<BeforeInstallPromptEvent | null>(() => cachedDeferredPrompt);
   const [isPrompting, setIsPrompting] = React.useState(false);
   const [guideOpen, setGuideOpen] = React.useState(false);
 
+  const isStandalone = isStandaloneFromEnv || installedNow;
+
   React.useEffect(() => {
-    setMounted(true);
-
-    const checkStandalone = () =>
-      window.matchMedia("(display-mode: standalone)").matches ||
-      window.navigator.standalone === true;
-
-    if (checkStandalone()) {
-      setIsStandalone(true);
-      return;
-    }
-
-    setIsIos(/iphone|ipad|ipod/i.test(window.navigator.userAgent));
-
-    if (cachedDeferredPrompt) {
-      setDeferredPrompt(cachedDeferredPrompt);
-    }
+    if (isStandalone) return;
 
     const handleBeforeInstallPrompt = (e: Event) => {
       e.preventDefault();
@@ -75,20 +95,12 @@ export function InstallPwaButton({
     const handleAppInstalled = () => {
       cachedDeferredPrompt = null;
       setDeferredPrompt(null);
-      setIsStandalone(true);
+      setInstalledNow(true);
       setGuideOpen(false);
-    };
-
-    const mediaQuery = window.matchMedia("(display-mode: standalone)");
-    const handleDisplayModeChange = (e: MediaQueryListEvent) => {
-      if (e.matches) {
-        setIsStandalone(true);
-      }
     };
 
     window.addEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
     window.addEventListener("appinstalled", handleAppInstalled);
-    mediaQuery.addEventListener?.("change", handleDisplayModeChange);
 
     return () => {
       window.removeEventListener(
@@ -96,9 +108,8 @@ export function InstallPwaButton({
         handleBeforeInstallPrompt
       );
       window.removeEventListener("appinstalled", handleAppInstalled);
-      mediaQuery.removeEventListener?.("change", handleDisplayModeChange);
     };
-  }, []);
+  }, [isStandalone]);
 
   if (!mounted || isStandalone) {
     return null;
@@ -113,7 +124,7 @@ export function InstallPwaButton({
         cachedDeferredPrompt = null;
         setDeferredPrompt(null);
         if (choice.outcome === "accepted") {
-          setIsStandalone(true);
+          setInstalledNow(true);
         }
       } catch {
         setGuideOpen(true);
